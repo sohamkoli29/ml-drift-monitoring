@@ -5,15 +5,13 @@ Usage: python -m driftops.model.profile  (writes data/profile/reference_profile.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pandas as pd
 
 from driftops.config import DATA_DIR, SPLITS_DIR, feature_lists, params, target_name
-from driftops.data.io import read_frame
+from driftops.data.io import read_frame, write_json
 from driftops.drift.binning import categorical_bins, numeric_bins
 
 PROFILE_PATH = DATA_DIR / "profile" / "reference_profile.json"
@@ -48,15 +46,7 @@ def build_profile(df: pd.DataFrame, n_bins: int | None = None) -> dict[str, Any]
 
 
 def write_profile(profile: dict[str, Any], path: Path = PROFILE_PATH) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(profile, indent=2, default=_json_default) + "\n")
-    return path
-
-
-def _json_default(obj: Any) -> Any:
-    if isinstance(obj, np.generic):
-        return obj.item()
-    raise TypeError(f"Cannot serialise {type(obj).__name__}")
+    return write_json(profile, path)
 
 
 def main() -> None:

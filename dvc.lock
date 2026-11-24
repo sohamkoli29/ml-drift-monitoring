@@ -48,8 +48,8 @@ stages:
       size: 291932
     - path: src/driftops/data/splits.py
       hash: md5
-      md5: b8916c47a43f1cb4775ca6b7eb2435ed
-      size: 2154
+      md5: 8d9ced99eb4781932ce13bbd78879f75
+      size: 2136
     params:
       params.yaml:
         seed: 42
@@ -87,16 +87,16 @@ stages:
       size: 2943
     - path: src/driftops/model/profile.py
       hash: md5
-      md5: e6e734aae4e70a89e744c8adf553f8f5
-      size: 2434
+      md5: 7c46439e2d2ba6332f3f189b7adaa3ba
+      size: 2142
     params:
       params.yaml:
         detectors.psi.bins: 10
     outs:
     - path: data/profile/reference_profile.json
       hash: md5
-      md5: 98733727b10053419e8363635414f691
-      size: 7493
+      md5: 60bf820e1b9077c9320e677ca0db784c
+      size: 7107
   train:
     cmd: python -m driftops.model.train
     deps:
@@ -108,11 +108,14 @@ stages:
       hash: md5
       md5: 9be465125570f4eb67479289cba25ad7
       size: 241164
-    - path: src/driftops/model
+    - path: src/driftops/model/pipeline.py
       hash: md5
-      md5: 1c5c4688317184ce6b4cca085750b90f.dir
-      size: 67009
-      nfiles: 15
+      md5: 5cd65cacbef6ef965d4cd4e8b3462ebd
+      size: 1808
+    - path: src/driftops/model/train.py
+      hash: md5
+      md5: 43e19632c958303ed1ce82473d585ca4
+      size: 6658
     params:
       params.yaml:
         model:
@@ -129,3 +132,60 @@ stages:
       hash: md5
       md5: 3518dcb0822d6710f6fb484fd43ebd7a
       size: 836
+  calibrate:
+    cmd: python -m driftops.drift.calibrate
+    deps:
+    - path: data/splits/production.parquet
+      hash: md5
+      md5: 8996490313bfae1d17f94d0b7944f97b
+      size: 240789
+    - path: data/splits/reference.parquet
+      hash: md5
+      md5: 9be465125570f4eb67479289cba25ad7
+      size: 241164
+    - path: src/driftops/drift
+      hash: md5
+      md5: 8426a3cd8b14a95f73282e3ba5b47b29.dir
+      size: 26140
+      nfiles: 6
+    params:
+      params.yaml:
+        detectors:
+          psi:
+            bins: 10
+            clip: 0.0001
+            flag: 0.1
+            medium: 0.1
+            high: 0.25
+          ks:
+            alpha: 0.05
+          wasserstein:
+            default_threshold: 0.1
+          calibration:
+            seeds:
+            - 0
+            - 1
+            - 2
+            - 3
+            - 4
+            - 5
+            - 6
+            - 7
+            - 8
+            - 9
+            verify_seeds:
+            - 100
+            - 101
+            - 102
+            - 103
+            - 104
+            target_false_alarm: 0.05
+          severity:
+            high_share: 0.4
+            none_share: 0.15
+        monitor.window_size: 1000
+    outs:
+    - path: config/thresholds.json
+      hash: md5
+      md5: 18a3fddd80b94915b310a6d959572a48
+      size: 2041

@@ -8,7 +8,6 @@ Usage: python -m driftops.model.train [--force-champion]
 from __future__ import annotations
 
 import argparse
-import json
 import time
 from typing import Any
 
@@ -19,7 +18,7 @@ from sklearn.model_selection import StratifiedKFold, cross_val_score
 from sklearn.pipeline import Pipeline
 
 from driftops.config import DATA_DIR, SPLITS_DIR, all_features, params, target_name
-from driftops.data.io import read_frame
+from driftops.data.io import read_frame, write_json
 from driftops.model.pipeline import algorithm_name, build_pipeline
 from driftops.model.profile import build_profile
 from driftops.model.registry import CHAMPION, MlflowRegistry, ensure_experiment, tracking_uri
@@ -170,8 +169,7 @@ def main() -> None:
         "version": version,
         "champion": champion,
     }
-    METRICS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    METRICS_PATH.write_text(json.dumps(summary, indent=2) + "\n")
+    write_json(summary, METRICS_PATH)
 
 
 if __name__ == "__main__":

@@ -39,10 +39,23 @@ stages:
     deps:
       - data/splits/reference.parquet
       - data/splits/holdout.parquet
-      - src/driftops/model
+      - src/driftops/model/pipeline.py
+      - src/driftops/model/train.py
     params:
       - seed
       - model
     metrics:
       - data/metrics/train.json:
+          cache: false
+  calibrate:
+    cmd: python -m driftops.drift.calibrate
+    deps:
+      - data/splits/reference.parquet
+      - data/splits/production.parquet
+      - src/driftops/drift
+    params:
+      - detectors
+      - monitor.window_size
+    outs:
+      - config/thresholds.json:
           cache: false

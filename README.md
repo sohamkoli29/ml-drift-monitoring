@@ -83,6 +83,43 @@ Every prediction goes to `state\predictions.db` (SQLite, WAL mode): features, pr
 probability, model version, latency and a nullable label. If the registry has no
 champion yet, the API still starts, reports 503 on `/health`, and retries every 10 s.
 
+## Drift detectors (phase 4)
+
+Three detectors share one interface, `score(reference, current) -> {feature: FeatureScore}`:
+
+| detector | features | score | flagged when |
+|---|---|---|---|
+| PSI | all 13 | sum of (q - p) ln(q / p) over reference bins | PSI >= 0.10 |
+| KS | 5 numeric | KS statistic D | p < calibrated alpha |
+| Wasserstein | 5 numeric | earth mover's distance / reference std | above a per-feature threshold |
+
+`python -m driftops.drift.calibrate` (also the `calibrate` DVC stage) compares the
+reference split with no-drift windows (1,000 rows of the shuffled production pool) to
+set the KS alpha and the Wasserstein thresholds, aiming for at most 5% of clean windows
+raising an alarm. Result: KS alpha 0.0250; Wasserstein thresholds age 0.105, education_num 0.090, capital_gain 0.074, capital_loss 0.086, hours_per_week 0.103.
+
+Share of clean windows where the detector flagged any feature (calibration seeds 0-9,
+190 windows; unseen verification seeds 100-104, 95 windows):
+
+| detector | before, calibration | before, verification | after, calibration | after, verification |
+|---|---|---|---|---|
+| psi | 0.0% | 0.0% | 0.0% | 0.0% |
+| ks | 7.9% | 10.5% | 5.3% | 3.2% |
+| wasserstein | 3.7% | 3.2% | 5.3% | 7.4% |
+
+Calibration fixes KS, which raised too many false alarms at alpha 0.05 (5 features are
+tested at once). For Wasserstein the default 0.10 was already strict, so calibration
+loosened it to the 5% target and the unseen seeds came out at 7.4%. With 95 windows
+that is within about one standard error of 5%. Windows reuse one data pool, so they are
+not independent.
+
+Per window, the analysis also produces a severity level (none, medium or high), which
+detectors agree, which detectors could see the flagged features, the top-3 features by
+PSI with a plain-language description of the change, and the data the explainer
+animations draw (bin shares and PSI terms, CDFs and the KS gap, histograms and the
+Wasserstein cumulative-difference profile). That data is about 37 KB per window for all
+13 features.
+
 ## Checks
 
 ```bat

@@ -1,0 +1,86 @@
+{
+  "ks_alpha": 0.025046891944769164,
+  "wasserstein": {
+    "age": 0.10536,
+    "education_num": 0.08955,
+    "capital_gain": 0.07432,
+    "capital_loss": 0.08581,
+    "hours_per_week": 0.10268
+  },
+  "report": {
+    "target_false_alarm": 0.05,
+    "windows": {
+      "calibration": 190,
+      "verification": 95
+    },
+    "before": {
+      "ks_alpha": 0.05,
+      "wasserstein": {
+        "age": 0.1,
+        "education_num": 0.1,
+        "capital_gain": 0.1,
+        "capital_loss": 0.1,
+        "hours_per_week": 0.1
+      },
+      "calibration": {
+        "psi": {
+          "any_feature_flagged": 0.0,
+          "medium_or_worse": 0.0
+        },
+        "ks": {
+          "any_feature_flagged": 0.0789,
+          "medium_or_worse": 0.0789
+        },
+        "wasserstein": {
+          "any_feature_flagged": 0.0368,
+          "medium_or_worse": 0.0368
+        }
+      },
+      "verification": {
+        "psi": {
+          "any_feature_flagged": 0.0,
+          "medium_or_worse": 0.0
+        },
+        "ks": {
+          "any_feature_flagged": 0.1053,
+          "medium_or_worse": 0.1053
+        },
+        "wasserstein": {
+          "any_feature_flagged": 0.0316,
+          "medium_or_worse": 0.0316
+        }
+      }
+    },
+    "after": {
+      "calibration": {
+        "psi": {
+          "any_feature_flagged": 0.0,
+          "medium_or_worse": 0.0
+        },
+        "ks": {
+          "any_feature_flagged": 0.0526,
+          "medium_or_worse": 0.0526
+        },
+        "wasserstein": {
+          "any_feature_flagged": 0.0526,
+          "medium_or_worse": 0.0526
+        }
+      },
+      "verification": {
+        "psi": {
+          "any_feature_flagged": 0.0,
+          "medium_or_worse": 0.0
+        },
+        "ks": {
+          "any_feature_flagged": 0.0316,
+          "medium_or_worse": 0.0316
+        },
+        "wasserstein": {
+          "any_feature_flagged": 0.0737,
+          "medium_or_worse": 0.0737
+        }
+      }
+    },
+    "note": "No-drift windows reuse one 19,537-row pool, so they are not independent."
+  }
+}

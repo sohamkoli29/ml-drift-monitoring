@@ -12,7 +12,7 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 
 from driftops.config import RAW_PATH, SPLITS_DIR, params, target_name
-from driftops.data.io import read_frame, write_frame
+from driftops.data.io import read_frame, write_frame, write_json
 
 SPLIT_NAMES = ("reference", "production", "holdout")
 
@@ -57,7 +57,7 @@ def main() -> None:
             "positive_rate": round(float(part[target_name()].mean()), 4),
             "digest": _digest(part),
         }
-    (SPLITS_DIR / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    write_json(manifest, SPLITS_DIR / "manifest.json")
     print(json.dumps(manifest, indent=2))
 
 

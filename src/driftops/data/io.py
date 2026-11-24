@@ -7,7 +7,9 @@ through here gets ``np.nan`` and ``object`` dtype for categorical columns.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -33,3 +35,17 @@ def write_frame(df: pd.DataFrame, path: Path) -> None:
 
 def read_frame(path: Path) -> pd.DataFrame:
     return normalise_categoricals(pd.read_parquet(path))
+
+
+def write_json(obj: Any, path: Path) -> Path:
+    """Write JSON with LF line endings on every OS, so DVC hashes match across machines."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(obj, indent=2, default=_json_default) + "\n")
+    return path
+
+
+def _json_default(obj: Any) -> Any:
+    if isinstance(obj, np.generic):
+        return obj.item()
+    raise TypeError(f"Cannot serialise {type(obj).__name__}")
