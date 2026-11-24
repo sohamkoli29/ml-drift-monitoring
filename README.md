@@ -62,6 +62,27 @@ Result on the project laptop (Windows, Python 3.10, OpenML data, seed 42):
 
 Gradient boosting won; holdout F1 0.685, accuracy 0.866, ROC AUC 0.919.
 
+## Inference API (phase 3)
+
+```bat
+uvicorn driftops.services.inference.app:app --port 8001
+```
+
+| endpoint | what it does |
+|---|---|
+| `POST /predict` | score one record, log it, return `log_id` |
+| `POST /predict/batch` | score up to 5,000 records, return `first_log_id` |
+| `POST /labels` | attach ground truth: `{"first_log_id": 2, "labels": [0, 1]}` or `{"items": [...]}` |
+| `GET /health` | 200 when a model is loaded, 503 with the reason otherwise |
+| `GET /live` | process is up |
+| `GET /model-info` | serving version, algorithm, feature names |
+| `POST /reload` | resolve `champion` to a version and hot-swap to it |
+| `GET /metrics` | Prometheus counters, latency histogram, serving version |
+
+Every prediction goes to `state\predictions.db` (SQLite, WAL mode): features, prediction,
+probability, model version, latency and a nullable label. If the registry has no
+champion yet, the API still starts, reports 503 on `/health`, and retries every 10 s.
+
 ## Checks
 
 ```bat
