@@ -1,0 +1,24 @@
+stages:
+  download:
+    cmd: python -m driftops.data.download
+    deps:
+      - src/driftops/data/download.py
+    params:
+      - data
+    outs:
+      - data/raw/adult.parquet
+  split:
+    cmd: python -m driftops.data.splits
+    deps:
+      - data/raw/adult.parquet
+      - src/driftops/data/splits.py
+    params:
+      - seed
+      - splits
+    outs:
+      - data/splits/reference.parquet
+      - data/splits/production.parquet
+      - data/splits/holdout.parquet
+    metrics:
+      - data/splits/manifest.json:
+          cache: false

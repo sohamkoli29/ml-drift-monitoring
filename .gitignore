@@ -1,0 +1,28 @@
+# secrets and local env
+.env
+.venv*/
+venv/
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+# data, models, runtime state (DVC and Docker volumes own these)
+/data/
+/models/
+/mlruns/
+/mlartifacts/
+/state/
+/results/raw/
+*.db
+*.db-wal
+*.db-shm
+*.log
+logs/
+# frontend
+node_modules/
+frontend/dist/
+# editors
+.vscode/
+.idea/

@@ -1,0 +1,75 @@
+# Single source of truth for ML and drift settings. DVC tracks this file as stage params.
+seed: 42
+
+data:
+  openml_name: adult
+  openml_version: 2
+  # Same 48,842-row file, used only when OpenML is unreachable. Row count and
+  # class balance are checked after loading either source.
+  fallback_url: https://raw.githubusercontent.com/jbrownlee/Datasets/master/adult-all.csv
+  expected_rows: 48842
+  target: income
+  positive_label: ">50K"
+  drop: [fnlwgt]
+  numeric: [age, education_num, capital_gain, capital_loss, hours_per_week]
+  categorical:
+    [workclass, education, marital_status, occupation, relationship, race, sex, native_country]
+
+splits:
+  reference: 0.4
+  production: 0.4
+  holdout: 0.2
+
+model:
+  candidates: [logistic_regression, random_forest, gradient_boosting]
+  cv_folds: 5
+  registered_name: adult-income
+  experiment: adult-income-training
+
+monitor:
+  window_size: 1000
+
+detectors:
+  psi:
+    bins: 10
+    clip: 1.0e-4
+    flag: 0.10
+    medium: 0.10
+    high: 0.25
+  ks:
+    alpha: 0.05 # replaced by calibrated value in config/thresholds.json
+  wasserstein:
+    default_threshold: 0.10 # replaced per feature by calibration
+  calibration:
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    verify_seeds: [100, 101, 102, 103, 104]
+    target_false_alarm: 0.05
+  severity:
+    high_share: 0.40
+    none_share: 0.15
+
+policy:
+  high_once: true
+  medium_streak: 3
+  min_agreeing: 2
+  # Agreement counts only detectors that can see a flagged feature; KS and
+  # Wasserstein are numeric-only (decision A, option b).
+  agreement_mode: applicable
+  min_labeled_rows: 4000
+  cooldown_after_attempt: 3
+  cooldown_after_rollback: 10
+
+retrain:
+  recipes:
+    standard: {reference_rows: 5000, recent_weight: 5.0}
+    strong: {reference_rows: 2000, recent_weight: 15.0}
+  default_recipe: standard
+  validation_fraction: 0.2 # last 20% of post-onset labeled rows, never trained on
+  min_f1_gain: 0.01
+  max_latency_ratio: 1.5
+  post_check_rows: 1000
+  # After promotion the monitor reference becomes the post-onset rows only (decision B).
+  new_reference: post_onset
+
+experiments:
+  seeds: [200, 201, 202, 203, 204]

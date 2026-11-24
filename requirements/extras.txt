@@ -1,0 +1,4 @@
+# Optional, never installed in the Docker image.
+locust==2.32.4
+evidently==0.4.40
+prefect==2.20.16

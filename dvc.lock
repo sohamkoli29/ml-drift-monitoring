@@ -1,0 +1,76 @@
+schema: '2.0'
+stages:
+  download:
+    cmd: python -m driftops.data.download
+    deps:
+    - path: src/driftops/data/download.py
+      hash: md5
+      md5: 08876836882939a763194e7379ff2b53
+      size: 3954
+    params:
+      params.yaml:
+        data:
+          openml_name: adult
+          openml_version: 2
+          fallback_url:
+            https://raw.githubusercontent.com/jbrownlee/Datasets/master/adult-all.csv
+          expected_rows: 48842
+          target: income
+          positive_label: '>50K'
+          drop:
+          - fnlwgt
+          numeric:
+          - age
+          - education_num
+          - capital_gain
+          - capital_loss
+          - hours_per_week
+          categorical:
+          - workclass
+          - education
+          - marital_status
+          - occupation
+          - relationship
+          - race
+          - sex
+          - native_country
+    outs:
+    - path: data/raw/adult.parquet
+      hash: md5
+      md5: 673261c48a2786ddc521c1a598ab3062
+      size: 293045
+  split:
+    cmd: python -m driftops.data.splits
+    deps:
+    - path: data/raw/adult.parquet
+      hash: md5
+      md5: 673261c48a2786ddc521c1a598ab3062
+      size: 293045
+    - path: src/driftops/data/splits.py
+      hash: md5
+      md5: b8916c47a43f1cb4775ca6b7eb2435ed
+      size: 2154
+    params:
+      params.yaml:
+        seed: 42
+        splits:
+          reference: 0.4
+          production: 0.4
+          holdout: 0.2
+    outs:
+    - path: data/splits/holdout.parquet
+      hash: md5
+      md5: fe949eeda72eae3be443d8d55ef23a2f
+      size: 126919
+    - path: data/splits/manifest.json
+      hash: md5
+      md5: 7f184b4e9128d29849fd9a87faf7fb09
+      size: 372
+    - path: data/splits/production.parquet
+      hash: md5
+      md5: 5f048af0877d9a6d294885667f2157fb
+      size: 241662
+    - path: data/splits/reference.parquet
+      hash: md5
+      md5: 912cb57a123128d0cca67391b1b38fd4
+      size: 241133
