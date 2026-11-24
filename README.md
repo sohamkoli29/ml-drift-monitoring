@@ -146,6 +146,48 @@ First look (seed 200): covariate drift is caught at once but barely changes F1
 The concept scenario drops F1 to 0.602. On weak gradual drift KS reacts one window
 before PSI.
 
+## The closed loop (phase 6)
+
+Three processes share two SQLite files (`state\predictions.db`, `state\control.db`):
+
+| process | command | job |
+|---|---|---|
+| inference API | `uvicorn driftops.services.inference.app:app --port 8001` | serve, log, hot reload |
+| monitor | `python -m driftops.services.monitor.worker` | analyse each 1,000-row window, store explainer data, Prometheus gauges on :9101 |
+| retrain worker | `python -m driftops.services.retrain.worker` | policy, challenger, validation, promotion, live check, rollback |
+
+Before the first run, `python -m driftops.services.bootstrap` records the initial
+reference (the training split plus the champion's probabilities, used for prediction
+drift). Replay a scenario through the running API with
+`python -m driftops.services.traffic sudden_concept_strong --seed 200`.
+
+Policy: trigger on one high-severity window, or three medium ones in a row, when enough
+of the methods that can see the change agree (2, or 1 if only PSI can see it). Then wait
+for 4,000 labelled rows since drift began, train a challenger (standard recipe: recent
+rows weighted 5x plus 5,000 older rows), validate both models on the newest 20% of those
+rows, and promote only for at least +0.01 F1 without a big latency increase. After a
+promotion the monitor compares against the post-drift rows, and once 1,000 fresh labelled
+rows arrive, the new model's live F1 is compared with what the old champion would have
+scored on the same rows; if it is lower, the system rolls back. Cooldown: 3 windows after
+an attempt, 10 after a rollback.
+
+Real run (seed 200, `sudden_concept_strong`, drift from window 7):
+
+| windows | served by | live F1 |
+|---|---|---|
+| 1-6, no drift | v1 | 0.66-0.71 |
+| 7-12, drift | v1 | 0.56-0.63 |
+| 13-24, after promotion | v2 | 0.59-0.69 (mean 0.66) |
+
+Events: drift confirmed at window 7 (3 of 3 agree) -> 4,000 labels by window 9 ->
+challenger v2 F1 0.647 vs 0.543 on validation -> promoted -> live check passed (0.645 vs
+0.599 on the same 1,000 rows). Recovery is partial: pre-drift F1 was about 0.69.
+
+`driftops.services.reset.reset()` pauses both workers and waits for them to confirm,
+clears the log, window numbering and policy state, points `champion` back at v1, reloads
+the API and restores the first reference before unpausing. The app's Reset button
+(phase 7) calls it.
+
 ## Checks
 
 ```bat

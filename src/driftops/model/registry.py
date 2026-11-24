@@ -119,6 +119,12 @@ class MlflowRegistry:
         ]
         return sorted(out, key=lambda v: int(v.version))
 
+    def register(self, model, x_sample, run_params, metrics, profile, tags) -> str:
+        from driftops.model.train import log_and_register
+
+        version, _ = log_and_register(model, x_sample, run_params, metrics, profile, tags)
+        return version
+
     def run_metrics(self, run_id: str) -> dict[str, float]:
         return dict(self.client.get_run(run_id).data.metrics)
 

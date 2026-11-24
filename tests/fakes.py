@@ -42,3 +42,39 @@ class FakeRegistry:
 
     def versions(self):
         return []
+
+
+class MemoryRegistry(FakeRegistry):
+    """In-memory registry that also accepts new versions, like MLflow."""
+
+    def __init__(self, first_model) -> None:
+        super().__init__({"1": first_model}, {"champion": "1"})
+        self.tags: dict[str, dict] = {"1": {"role": "initial"}}
+
+    def register(self, model, x_sample, run_params, metrics, profile, tags) -> str:
+        version = str(len(self.models) + 1)
+        self.models[version] = model
+        self.tags[version] = dict(tags)
+        return version
+
+
+class TestClientApi:
+    """InferenceClient look-alike that calls an in-process FastAPI TestClient."""
+
+    __test__ = False
+
+    def __init__(self, client) -> None:
+        self.client = client
+
+    def reload(self):
+        return self.client.post("/reload").json()
+
+    def predict_batch(self, records, source="api"):
+        r = self.client.post("/predict/batch", json={"records": records, "source": source})
+        r.raise_for_status()
+        return r.json()
+
+    def labels(self, first_log_id, labels):
+        return self.client.post(
+            "/labels", json={"first_log_id": first_log_id, "labels": labels}
+        ).json()
