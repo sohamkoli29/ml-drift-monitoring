@@ -37,15 +37,15 @@ stages:
     outs:
     - path: data/raw/adult.parquet
       hash: md5
-      md5: 673261c48a2786ddc521c1a598ab3062
-      size: 293045
+      md5: 815a31933a75c9b2d26ea1a426e72554
+      size: 291932
   split:
     cmd: python -m driftops.data.splits
     deps:
     - path: data/raw/adult.parquet
       hash: md5
-      md5: 673261c48a2786ddc521c1a598ab3062
-      size: 293045
+      md5: 815a31933a75c9b2d26ea1a426e72554
+      size: 291932
     - path: src/driftops/data/splits.py
       hash: md5
       md5: b8916c47a43f1cb4775ca6b7eb2435ed
@@ -60,27 +60,27 @@ stages:
     outs:
     - path: data/splits/holdout.parquet
       hash: md5
-      md5: fe949eeda72eae3be443d8d55ef23a2f
-      size: 126919
+      md5: 15e77ff008c8999a3f4c55578a13a3bf
+      size: 127000
     - path: data/splits/manifest.json
       hash: md5
-      md5: 7f184b4e9128d29849fd9a87faf7fb09
-      size: 372
+      md5: 962228841203892ba9c0fa8c37ada26f
+      size: 392
     - path: data/splits/production.parquet
       hash: md5
-      md5: 5f048af0877d9a6d294885667f2157fb
-      size: 241662
+      md5: 8996490313bfae1d17f94d0b7944f97b
+      size: 240789
     - path: data/splits/reference.parquet
       hash: md5
-      md5: 912cb57a123128d0cca67391b1b38fd4
-      size: 241133
+      md5: 9be465125570f4eb67479289cba25ad7
+      size: 241164
   profile:
     cmd: python -m driftops.model.profile
     deps:
     - path: data/splits/reference.parquet
       hash: md5
-      md5: 912cb57a123128d0cca67391b1b38fd4
-      size: 241133
+      md5: 9be465125570f4eb67479289cba25ad7
+      size: 241164
     - path: src/driftops/drift/binning.py
       hash: md5
       md5: d8c69d95bfebbd919f04f9e665d157fb
@@ -95,23 +95,23 @@ stages:
     outs:
     - path: data/profile/reference_profile.json
       hash: md5
-      md5: 386c3cbd9e3eb29ae4fe145464102b3c
-      size: 7095
+      md5: 98733727b10053419e8363635414f691
+      size: 7493
   train:
     cmd: python -m driftops.model.train
     deps:
     - path: data/splits/holdout.parquet
       hash: md5
-      md5: fe949eeda72eae3be443d8d55ef23a2f
-      size: 126919
+      md5: 15e77ff008c8999a3f4c55578a13a3bf
+      size: 127000
     - path: data/splits/reference.parquet
       hash: md5
-      md5: 912cb57a123128d0cca67391b1b38fd4
-      size: 241133
+      md5: 9be465125570f4eb67479289cba25ad7
+      size: 241164
     - path: src/driftops/model
       hash: md5
-      md5: bce69054bf2a61331ac6959084891e3b.dir
-      size: 66824
+      md5: 1c5c4688317184ce6b4cca085750b90f.dir
+      size: 67009
       nfiles: 15
     params:
       params.yaml:
@@ -127,5 +127,5 @@ stages:
     outs:
     - path: data/metrics/train.json
       hash: md5
-      md5: ebd8e63a722e79eefb2f1a2c0ee03194
-      size: 806
+      md5: 3518dcb0822d6710f6fb484fd43ebd7a
+      size: 836

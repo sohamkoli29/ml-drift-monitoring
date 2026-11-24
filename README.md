@@ -52,17 +52,15 @@ on the whole reference split, scores it once on the holdout, logs it to MLflow
 and points the `champion` alias at it. Every `train` run registers a new version; the
 alias only moves on the first one, or with `python -m driftops.model.train --force-champion`.
 
-Result from the build workspace (mirror copy of the data, Python 3.10, seed 42):
+Result on the project laptop (Windows, Python 3.10, OpenML data, seed 42):
 
 | model | CV F1 (reference, 5-fold) |
 |---|---|
-| logistic regression | 0.649 ± 0.009 |
-| random forest | 0.675 ± 0.010 |
-| gradient boosting | 0.682 ± 0.011 |
+| logistic regression | 0.652 ± 0.014 |
+| random forest | 0.678 ± 0.007 |
+| gradient boosting | 0.680 ± 0.011 |
 
-Gradient boosting won; holdout F1 0.699, accuracy 0.871, ROC AUC 0.923. Your earlier
-build saw about 0.685; the OpenML copy may order rows differently, which changes the
-splits, so expect a small difference on your machine.
+Gradient boosting won; holdout F1 0.685, accuracy 0.866, ROC AUC 0.919.
 
 ## Checks
 
