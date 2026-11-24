@@ -78,3 +78,13 @@ class TestClientApi:
         return self.client.post(
             "/labels", json={"first_log_id": first_log_id, "labels": labels}
         ).json()
+
+    def predict_one(self, record):
+        r = self.client.post("/predict?source=try", json=record)
+        r.raise_for_status()
+        return r.json()
+
+    def get(self, path):
+        r = self.client.get(path)
+        r.raise_for_status()
+        return r.json()

@@ -188,6 +188,50 @@ clears the log, window numbering and policy state, points `champion` back at v1,
 the API and restores the first reference before unpausing. The app's Reset button
 (phase 7) calls it.
 
+## One URL with Docker (phase 7)
+
+```bat
+docker compose up -d --build
+```
+
+Then open http://localhost:8080. Everything else is behind that address.
+
+| service | what it runs |
+|---|---|
+| `mlflow` | MLflow 2.18 registry (SQLite + served artifacts), internal only |
+| `bootstrap` | one-off: downloads the data into `.\data` if it is empty, trains and registers v1 if the registry has no champion, records the first reference |
+| `inference` | the inference API, internal only |
+| `monitor`, `retrain` | the two workers |
+| `gateway` | the app and `/api/*` on port 8080 |
+| `prometheus`, `grafana` | optional: `docker compose --profile observability up -d` (ports 9090, 3000) |
+
+All services share one image, built once. The first start takes a few minutes: the build,
+then about a minute of training inside the container. The Docker registry is separate
+from the local `state\mlflow.db`, so Docker gets its own v1. SQLite files live on the
+named volume `state` and MLflow on `mlflow`. To wipe Docker's state completely, run
+`docker compose down -v`. The app's Reset button is gentler: it keeps v1 and the
+registry history.
+
+Development without Docker (five cmd windows, venv active, after `dvc repro`):
+
+```bat
+python -m driftops.services.bootstrap
+uvicorn driftops.services.inference.app:app --port 8001
+python -m driftops.services.monitor.worker
+python -m driftops.services.retrain.worker
+uvicorn driftops.services.gateway.app:app --port 8080
+cd frontend && npm install && npm run dev
+```
+
+`npm run dev` serves the app on http://localhost:5173 and forwards `/api` to the gateway.
+
+Gateway endpoints: status, windows, per-feature explainer data
+(`/api/windows/{id}/features/{feature}`), heat grid, events and the live stream
+(`/api/stream`, Server-Sent Events), performance, traffic, models (registry, aliases,
+attempts), model upload, scenario and CSV traffic, guided demo, manual retrain and
+rollback, the auto-retrain switch, recipe choice, reset (needs `{"confirm": true}`) and
+results.
+
 ## Checks
 
 ```bat

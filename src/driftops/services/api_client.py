@@ -26,6 +26,9 @@ class InferenceClient:
     def predict_batch(self, records: list[dict], source: str = "api") -> dict[str, Any]:
         return self._post("/predict/batch", {"records": records, "source": source})
 
+    def predict_one(self, record: dict[str, Any]) -> dict[str, Any]:
+        return self._post("/predict?source=try", record)
+
     def labels(self, first_log_id: int, labels: list[int]) -> dict[str, Any]:
         return self._post("/labels", {"first_log_id": first_log_id, "labels": labels})
 

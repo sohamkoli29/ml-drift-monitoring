@@ -1,0 +1,126 @@
+# One command: docker compose up -d --build   ->   http://localhost:8080
+# Optional Prometheus + Grafana: docker compose --profile observability up -d
+#
+# Every service runs the same image, built once by the `bootstrap` service.
+# SQLite files live on named volumes (not Windows bind mounts: SQLite locking is
+# unreliable there). ./data is bind-mounted: bootstrap fills it if empty, the others
+# read it read-only.
+
+x-env: &env
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+  PREDICTIONS_DB: /state/predictions.db
+  CONTROL_DB: /state/control.db
+  REFERENCE_DIR: /state/references
+  DRIFTOPS_STATE_DIR: /state
+  DRIFTOPS_DATA_DIR: /app/data
+  INFERENCE_URL: http://inference:8001
+  PROMETHEUS_URL: http://prometheus:9090
+  MONITOR_INTERVAL: "1"
+  RETRAIN_INTERVAL: "1"
+
+x-app: &app
+  image: driftops-app:1.0
+  pull_policy: never
+  restart: unless-stopped
+  environment: *env
+  volumes:
+    - state:/state
+    - ./data:/app/data:ro
+
+x-health: &health
+  interval: 5s
+  timeout: 4s
+  retries: 30
+  start_period: 10s
+
+services:
+  bootstrap:
+    <<: *app
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    restart: "no"
+    command: ["python", "-m", "driftops.services.bootstrap"]
+    volumes:
+      - state:/state
+      - ./data:/app/data
+    depends_on:
+      mlflow:
+        condition: service_healthy
+
+  mlflow:
+    <<: *app
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --workers=1
+      - --backend-store-uri=sqlite:////mlflow/mlflow.db
+      - --artifacts-destination=/mlflow/artifacts
+      - --serve-artifacts
+    volumes:
+      - mlflow:/mlflow
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:5000/health', timeout=3)"]
+
+  inference:
+    <<: *app
+    command: ["uvicorn", "driftops.services.inference.app:app", "--host", "0.0.0.0", "--port", "8001"]
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8001/health', timeout=3)"]
+
+  monitor:
+    <<: *app
+    command: ["python", "-m", "driftops.services.monitor.worker"]
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+
+  retrain:
+    <<: *app
+    command: ["python", "-m", "driftops.services.retrain.worker"]
+    depends_on:
+      inference:
+        condition: service_healthy
+
+  gateway:
+    <<: *app
+    command: ["uvicorn", "driftops.services.gateway.app:app", "--host", "0.0.0.0", "--port", "8080"]
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    depends_on:
+      inference:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8080/api/health', timeout=3)"]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: [observability]
+    volumes:
+      - ./docker/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    profiles: [observability]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3000:3000"
+    depends_on: [prometheus]
+
+volumes:
+  state:
+  mlflow:

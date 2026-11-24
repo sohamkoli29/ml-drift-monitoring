@@ -21,6 +21,9 @@ src = ["src", "tests"]
 select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
 ignore = ["S101", "S311", "S608"]
 
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.File", "fastapi.Form", "fastapi.Query"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["driftops", "tests"]
 
