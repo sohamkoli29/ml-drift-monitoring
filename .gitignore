@@ -26,3 +26,6 @@ frontend/dist/
 # editors
 .vscode/
 .idea/
+
+# sync bundle from the build workspace
+/.sync/
