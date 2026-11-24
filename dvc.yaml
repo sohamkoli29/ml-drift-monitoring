@@ -22,3 +22,27 @@ stages:
     metrics:
       - data/splits/manifest.json:
           cache: false
+  profile:
+    cmd: python -m driftops.model.profile
+    deps:
+      - data/splits/reference.parquet
+      - src/driftops/model/profile.py
+      - src/driftops/drift/binning.py
+    params:
+      - detectors.psi.bins
+    outs:
+      - data/profile/reference_profile.json
+  train:
+    # Each run registers a new MLflow version. The champion alias only moves on the
+    # first registration or with --force-champion.
+    cmd: python -m driftops.model.train
+    deps:
+      - data/splits/reference.parquet
+      - data/splits/holdout.parquet
+      - src/driftops/model
+    params:
+      - seed
+      - model
+    metrics:
+      - data/metrics/train.json:
+          cache: false

@@ -74,3 +74,58 @@ stages:
       hash: md5
       md5: 912cb57a123128d0cca67391b1b38fd4
       size: 241133
+  profile:
+    cmd: python -m driftops.model.profile
+    deps:
+    - path: data/splits/reference.parquet
+      hash: md5
+      md5: 912cb57a123128d0cca67391b1b38fd4
+      size: 241133
+    - path: src/driftops/drift/binning.py
+      hash: md5
+      md5: d8c69d95bfebbd919f04f9e665d157fb
+      size: 2943
+    - path: src/driftops/model/profile.py
+      hash: md5
+      md5: e6e734aae4e70a89e744c8adf553f8f5
+      size: 2434
+    params:
+      params.yaml:
+        detectors.psi.bins: 10
+    outs:
+    - path: data/profile/reference_profile.json
+      hash: md5
+      md5: 386c3cbd9e3eb29ae4fe145464102b3c
+      size: 7095
+  train:
+    cmd: python -m driftops.model.train
+    deps:
+    - path: data/splits/holdout.parquet
+      hash: md5
+      md5: fe949eeda72eae3be443d8d55ef23a2f
+      size: 126919
+    - path: data/splits/reference.parquet
+      hash: md5
+      md5: 912cb57a123128d0cca67391b1b38fd4
+      size: 241133
+    - path: src/driftops/model
+      hash: md5
+      md5: bce69054bf2a61331ac6959084891e3b.dir
+      size: 66824
+      nfiles: 15
+    params:
+      params.yaml:
+        model:
+          candidates:
+          - logistic_regression
+          - random_forest
+          - gradient_boosting
+          cv_folds: 5
+          registered_name: adult-income
+          experiment: adult-income-training
+        seed: 42
+    outs:
+    - path: data/metrics/train.json
+      hash: md5
+      md5: ebd8e63a722e79eefb2f1a2c0ee03194
+      size: 806
