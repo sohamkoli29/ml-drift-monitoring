@@ -120,6 +120,32 @@ animations draw (bin shares and PSI terms, CDFs and the KS gap, histograms and t
 Wasserstein cumulative-difference profile). That data is about 37 KB per window for all
 13 features.
 
+## Drift simulator (phase 5)
+
+Scenarios live in `config\scenarios\*.yaml`. Each replays the production pool in
+1,000-row windows (24 windows; the pool holds 19, so the last 5 reuse reshuffled rows)
+with drift starting at window 6:
+
+| scenario | what changes |
+|---|---|
+| `none` | nothing |
+| `sudden_strong` / `sudden_weak` | age +0.6 std, hours spread x1.5, 70% of Craft-repair become Tech-support |
+| `gradual_strong` / `gradual_weak` | the same, growing linearly over 8 windows |
+| `sudden_concept_strong` / `sudden_concept_weak` | age -0.5 std and education +0.5 std, plus a label change the detectors cannot see |
+
+Weak variants use strength 0.35. Every window records its ground truth (drift active,
+intensity, shifted features, labels changed).
+
+```bat
+python -m driftops.simulator.offline sudden_strong --seed 200
+python -m driftops.simulator.offline --all --seeds 200 201 202 203 204 --quiet
+```
+
+First look (seed 200): covariate drift is caught at once but barely changes F1
+(0.689 before, 0.696 during), so feature drift alone does not mean the model got worse.
+The concept scenario drops F1 to 0.602. On weak gradual drift KS reacts one window
+before PSI.
+
 ## Checks
 
 ```bat

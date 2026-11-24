@@ -1,0 +1,12 @@
+name: sudden_strong
+kind: sudden
+description: >-
+  From window 6 the workforce is suddenly older, works more varied hours, and many
+  craft workers are recorded as tech support. Strong variant (strength 1.0).
+windows: 24
+onset: 6
+strength: 1.0
+effects:
+  - {type: shift_std, feature: age, amount: 0.6}
+  - {type: scale_std, feature: hours_per_week, amount: 1.5}
+  - {type: swap_category, feature: occupation, from: Craft-repair, to: Tech-support, share: 0.7}

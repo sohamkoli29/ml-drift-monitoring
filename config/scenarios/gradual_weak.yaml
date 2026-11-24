@@ -1,0 +1,13 @@
+name: gradual_weak
+kind: gradual
+description: >-
+  The same changes as the sudden scenario, growing linearly over 8 windows from
+  window 6. Weak variant (strength 0.35).
+windows: 24
+onset: 6
+ramp: 8
+strength: 0.35
+effects:
+  - {type: shift_std, feature: age, amount: 0.6}
+  - {type: scale_std, feature: hours_per_week, amount: 1.5}
+  - {type: swap_category, feature: occupation, from: Craft-repair, to: Tech-support, share: 0.7}

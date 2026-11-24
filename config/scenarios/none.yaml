@@ -1,0 +1,5 @@
+name: none
+kind: none
+description: No drift. Every alarm here is a false alarm.
+windows: 24
+onset: 24

@@ -31,4 +31,7 @@ known-first-party = ["driftops", "tests"]
 testpaths = ["tests"]
 addopts = "-q"
 pythonpath = ["."]
-filterwarnings = ["ignore::DeprecationWarning"]
+filterwarnings = [
+  "ignore::DeprecationWarning",
+  "ignore:Skipping features without any observed values:UserWarning",
+]

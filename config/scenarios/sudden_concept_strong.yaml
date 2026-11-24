@@ -1,0 +1,26 @@
+name: sudden_concept_strong
+kind: sudden_concept
+description: >-
+  From window 6 people are younger and better educated (what the detectors can see),
+  and who earns over 50K changes (what they cannot see): well-educated never-married
+  people now often earn more, and married people working under 40 hours often earn
+  less. Strong variant (strength 1.0).
+windows: 24
+onset: 6
+strength: 1.0
+effects:
+  - {type: shift_std, feature: age, amount: -0.5}
+  - {type: shift_std, feature: education_num, amount: 0.5}
+label_effects:
+  - type: set_label
+    value: 1
+    rate: 0.6
+    when:
+      - {feature: marital_status, op: eq, value: Never-married}
+      - {feature: education_num, op: ge, value: 13}
+  - type: set_label
+    value: 0
+    rate: 0.5
+    when:
+      - {feature: marital_status, op: eq, value: Married-civ-spouse}
+      - {feature: hours_per_week, op: lt, value: 40}
