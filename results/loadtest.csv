@@ -1,0 +1,3 @@
+condition,users,seconds,requests,failures,rps,p50_ms,p95_ms,p99_ms,windows_analysed,machine
+API only,20,40,2166,0,55.5,190.0,1100.0,2300.0,0,"Linux x86_64, 2 CPUs"
+API + monitor + retrain worker,20,40,2056,0,52.6,210.0,1200.0,2300.0,2,"Linux x86_64, 2 CPUs"

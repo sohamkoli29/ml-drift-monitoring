@@ -87,6 +87,7 @@ class MonitorWorker:
         detectors: list | None = None,
         window_size: int | None = None,
         export_metrics: bool = False,
+        store_payloads: bool = True,
     ) -> None:
         self.predictions = predictions
         self.control = control
@@ -94,6 +95,7 @@ class MonitorWorker:
         self.detectors = detectors or default_detectors()
         self.size = window_size or params()["monitor"]["window_size"]
         self.gauges = Gauges(export_metrics)
+        self.store_payloads = store_payloads
 
     def tick(self) -> int:
         """Analyse every complete window that is waiting. Returns how many were analysed."""
@@ -124,7 +126,7 @@ class MonitorWorker:
         result = analyse_window(reference, window, self.detectors)
         ref_proba = reference["probability"].to_numpy() if "probability" in reference else None
         result["prediction_psi"] = prediction_psi(ref_proba, window["probability"].to_numpy())
-        payloads = window_payloads(reference, window, self.detectors)
+        payloads = window_payloads(reference, window, self.detectors) if self.store_payloads else {}
         versions = sorted(window["model_version"].astype(str).unique().tolist())
         truth = self.control.pop(f"truth.{start}")
         self.control.save_window(window_id, start, end, ref_id, result, versions, payloads, truth)

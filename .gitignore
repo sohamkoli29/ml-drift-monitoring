@@ -30,3 +30,4 @@ frontend/dist/
 # sync bundle from the build workspace
 /.sync/
 frontend/tsconfig.tsbuildinfo
+loadtest/records.json

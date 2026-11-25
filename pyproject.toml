@@ -29,6 +29,7 @@ known-first-party = ["driftops", "tests"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S"]
+"src/driftops/experiments/loadtest.py" = ["S603", "S607"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

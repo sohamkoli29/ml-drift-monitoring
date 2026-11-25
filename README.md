@@ -1,218 +1,129 @@
 # Intelligent ML Model Monitoring and Automated Retraining Platform
 
-Multi-method drift detection (PSI, KS, Wasserstein) with a closed MLOps loop: serve,
-monitor, detect, explain, retrain, validate, promote or keep, verify live, roll back.
+Multi-method drift detection (PSI, KS, Wasserstein) in a closed MLOps loop: serve a model,
+watch live data, detect and explain drift, decide whether to retrain, train a challenger,
+validate it against the champion, promote or keep it, verify it live, and roll back if it
+disappoints. Everything is visible, live and animated, at one URL.
 
 Group C12 · Major Project-I · Sem VII · 2026-27 · Guide: Ms. Archana Rasal
 
-> Work in progress. This README grows with each build phase. Anything not yet run on
-> Windows is marked "untested".
+![Architecture](docs/architecture.png)
 
-## Set up (Windows cmd, Python 3.10)
-
-```bat
-python --version
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements\dev.txt
-pip install -e . --no-deps
-pre-commit install
-```
-
-## Get the data (phase 1)
-
-```bat
-dvc repro
-```
-
-This downloads UCI Adult (OpenML "adult" v2), drops `fnlwgt`, and writes stratified
-splits with seed 42 into `data\splits\`:
-
-| split | share | rows | use |
-|---|---|---|---|
-| reference | 40% | 19,536 | training set and drift reference |
-| production | 40% | 19,537 | replayed as a live stream |
-| holdout | 20% | 9,769 | final validation only |
-
-If OpenML can't be reached, the download falls back to a GitHub copy of the same
-48,842-row file and checks the row count and the 23.9% positive rate. Force a source with
-`set DRIFTOPS_DATA_SOURCE=openml` or `mirror`.
-
-## Train and register the first model (phase 2)
-
-```bat
-dvc repro
-```
-
-The `profile` stage writes `data\profile\reference_profile.json` (bin edges and shares
-the monitor compares against). The `train` stage compares logistic regression, random
-forest and gradient boosting by 5-fold CV F1 on the reference split only, fits the winner
-on the whole reference split, scores it once on the holdout, logs it to MLflow
-(`state\mlflow.db`, artifacts in `state\mlartifacts`), registers it as `adult-income`
-and points the `champion` alias at it. Every `train` run registers a new version; the
-alias only moves on the first one, or with `python -m driftops.model.train --force-champion`.
-
-Result on the project laptop (Windows, Python 3.10, OpenML data, seed 42):
-
-| model | CV F1 (reference, 5-fold) |
-|---|---|
-| logistic regression | 0.652 ± 0.014 |
-| random forest | 0.678 ± 0.007 |
-| gradient boosting | 0.680 ± 0.011 |
-
-Gradient boosting won; holdout F1 0.685, accuracy 0.866, ROC AUC 0.919.
-
-## Inference API (phase 3)
-
-```bat
-uvicorn driftops.services.inference.app:app --port 8001
-```
-
-| endpoint | what it does |
-|---|---|
-| `POST /predict` | score one record, log it, return `log_id` |
-| `POST /predict/batch` | score up to 5,000 records, return `first_log_id` |
-| `POST /labels` | attach ground truth: `{"first_log_id": 2, "labels": [0, 1]}` or `{"items": [...]}` |
-| `GET /health` | 200 when a model is loaded, 503 with the reason otherwise |
-| `GET /live` | process is up |
-| `GET /model-info` | serving version, algorithm, feature names |
-| `POST /reload` | resolve `champion` to a version and hot-swap to it |
-| `GET /metrics` | Prometheus counters, latency histogram, serving version |
-
-Every prediction goes to `state\predictions.db` (SQLite, WAL mode): features, prediction,
-probability, model version, latency and a nullable label. If the registry has no
-champion yet, the API still starts, reports 503 on `/health`, and retries every 10 s.
-
-## Drift detectors (phase 4)
-
-Three detectors share one interface, `score(reference, current) -> {feature: FeatureScore}`:
-
-| detector | features | score | flagged when |
-|---|---|---|---|
-| PSI | all 13 | sum of (q - p) ln(q / p) over reference bins | PSI >= 0.10 |
-| KS | 5 numeric | KS statistic D | p < calibrated alpha |
-| Wasserstein | 5 numeric | earth mover's distance / reference std | above a per-feature threshold |
-
-`python -m driftops.drift.calibrate` (also the `calibrate` DVC stage) compares the
-reference split with no-drift windows (1,000 rows of the shuffled production pool) to
-set the KS alpha and the Wasserstein thresholds, aiming for at most 5% of clean windows
-raising an alarm. Result: KS alpha 0.0250; Wasserstein thresholds age 0.105, education_num 0.090, capital_gain 0.074, capital_loss 0.086, hours_per_week 0.103.
-
-Share of clean windows where the detector flagged any feature (calibration seeds 0-9,
-190 windows; unseen verification seeds 100-104, 95 windows):
-
-| detector | before, calibration | before, verification | after, calibration | after, verification |
-|---|---|---|---|---|
-| psi | 0.0% | 0.0% | 0.0% | 0.0% |
-| ks | 7.9% | 10.5% | 5.3% | 3.2% |
-| wasserstein | 3.7% | 3.2% | 5.3% | 7.4% |
-
-Calibration fixes KS, which raised too many false alarms at alpha 0.05 (5 features are
-tested at once). For Wasserstein the default 0.10 was already strict, so calibration
-loosened it to the 5% target and the unseen seeds came out at 7.4%. With 95 windows
-that is within about one standard error of 5%. Windows reuse one data pool, so they are
-not independent.
-
-Per window, the analysis also produces a severity level (none, medium or high), which
-detectors agree, which detectors could see the flagged features, the top-3 features by
-PSI with a plain-language description of the change, and the data the explainer
-animations draw (bin shares and PSI terms, CDFs and the KS gap, histograms and the
-Wasserstein cumulative-difference profile). That data is about 37 KB per window for all
-13 features.
-
-## Drift simulator (phase 5)
-
-Scenarios live in `config\scenarios\*.yaml`. Each replays the production pool in
-1,000-row windows (24 windows; the pool holds 19, so the last 5 reuse reshuffled rows)
-with drift starting at window 6:
-
-| scenario | what changes |
-|---|---|
-| `none` | nothing |
-| `sudden_strong` / `sudden_weak` | age +0.6 std, hours spread x1.5, 70% of Craft-repair become Tech-support |
-| `gradual_strong` / `gradual_weak` | the same, growing linearly over 8 windows |
-| `sudden_concept_strong` / `sudden_concept_weak` | age -0.5 std and education +0.5 std, plus a label change the detectors cannot see |
-
-Weak variants use strength 0.35. Every window records its ground truth (drift active,
-intensity, shifted features, labels changed).
-
-```bat
-python -m driftops.simulator.offline sudden_strong --seed 200
-python -m driftops.simulator.offline --all --seeds 200 201 202 203 204 --quiet
-```
-
-First look (seed 200): covariate drift is caught at once but barely changes F1
-(0.689 before, 0.696 during), so feature drift alone does not mean the model got worse.
-The concept scenario drops F1 to 0.602. On weak gradual drift KS reacts one window
-before PSI.
-
-## The closed loop (phase 6)
-
-Three processes share two SQLite files (`state\predictions.db`, `state\control.db`):
-
-| process | command | job |
-|---|---|---|
-| inference API | `uvicorn driftops.services.inference.app:app --port 8001` | serve, log, hot reload |
-| monitor | `python -m driftops.services.monitor.worker` | analyse each 1,000-row window, store explainer data, Prometheus gauges on :9101 |
-| retrain worker | `python -m driftops.services.retrain.worker` | policy, challenger, validation, promotion, live check, rollback |
-
-Before the first run, `python -m driftops.services.bootstrap` records the initial
-reference (the training split plus the champion's probabilities, used for prediction
-drift). Replay a scenario through the running API with
-`python -m driftops.services.traffic sudden_concept_strong --seed 200`.
-
-Policy: trigger on one high-severity window, or three medium ones in a row, when enough
-of the methods that can see the change agree (2, or 1 if only PSI can see it). Then wait
-for 4,000 labelled rows since drift began, train a challenger (standard recipe: recent
-rows weighted 5x plus 5,000 older rows), validate both models on the newest 20% of those
-rows, and promote only for at least +0.01 F1 without a big latency increase. After a
-promotion the monitor compares against the post-drift rows, and once 1,000 fresh labelled
-rows arrive, the new model's live F1 is compared with what the old champion would have
-scored on the same rows; if it is lower, the system rolls back. Cooldown: 3 windows after
-an attempt, 10 after a rollback.
-
-Real run (seed 200, `sudden_concept_strong`, drift from window 7):
-
-| windows | served by | live F1 |
-|---|---|---|
-| 1-6, no drift | v1 | 0.66-0.71 |
-| 7-12, drift | v1 | 0.56-0.63 |
-| 13-24, after promotion | v2 | 0.59-0.69 (mean 0.66) |
-
-Events: drift confirmed at window 7 (3 of 3 agree) -> 4,000 labels by window 9 ->
-challenger v2 F1 0.647 vs 0.543 on validation -> promoted -> live check passed (0.645 vs
-0.599 on the same 1,000 rows). Recovery is partial: pre-drift F1 was about 0.69.
-
-`driftops.services.reset.reset()` pauses both workers and waits for them to confirm,
-clears the log, window numbering and policy state, points `champion` back at v1, reloads
-the API and restores the first reference before unpausing. The app's Reset button
-(phase 7) calls it.
-
-## One URL with Docker (phase 7)
+## Run it
 
 ```bat
 docker compose up -d --build
 ```
 
-Then open http://localhost:8080. Everything else is behind that address.
+Open **http://localhost:8080** and press **Run the guided demo**. The first start takes a few
+minutes (image build, then about a minute of training inside the container).
 
-| service | what it runs |
+- Full Windows walkthrough from a fresh clone: [docs/cold-start-windows.md](docs/cold-start-windows.md)
+- 8-minute examiner demo using only the browser: [docs/demo-script.md](docs/demo-script.md)
+- Optional Prometheus and Grafana: `docker compose --profile observability up -d` (ports 9090 and 3000). The app does not need them.
+
+## What is inside
+
+| part | where | what it does |
+|---|---|---|
+| Data | `src/driftops/data`, `dvc.yaml` | UCI Adult (OpenML "adult" v2), `fnlwgt` dropped, stratified 40/40/20 split with seed 42: reference (training and drift reference, 19,536 rows), production pool (19,537), holdout (9,769) |
+| Model | `src/driftops/model` | scikit-learn pipeline (median impute + scale, most-frequent impute + one-hot) and a classifier chosen by 5-fold CV F1 on the reference split only. Gradient boosting wins (CV F1 0.680 ± 0.011); holdout F1 **0.685**, accuracy 0.866, ROC AUC 0.919 |
+| Registry | MLflow 2.18 | aliases only (`champion`, `previous`, `challenger`); models are loaded by resolved version number |
+| Detectors | `src/driftops/drift` | PSI (all 13 features, quantile or category bins, `__OTHER__` for unseen values), KS (5 numeric, p against a calibrated α), Wasserstein (5 numeric, divided by the reference std, per-feature thresholds). Calibrated on drift-free windows (seeds 0-9), verified on seeds 100-104 |
+| Inference API | `services/inference` | `/predict`, `/predict/batch`, `/labels`, `/health`, `/live`, `/model-info`, `/reload`, `/metrics`; logs every prediction to SQLite (WAL) |
+| Monitor | `services/monitor` | 1,000-row windows: detector scores, severity, agreement, top-3 features in plain words, prediction drift, and the data behind every animation |
+| Retrain worker | `services/retrain` | policy, challenger training, validation, promotion, live check, rollback, cooldowns |
+| Gateway | `services/gateway` | the React app, every `/api/*` route, and the live event stream (SSE) |
+| Simulator | `src/driftops/simulator`, `config/scenarios` | none, sudden, gradual, sudden_concept; strong and weak variants; ground truth per window |
+| App | `frontend` | React 18, Vite, Tailwind 4.1.4, Framer Motion; d3 for scales only |
+| Experiments | `src/driftops/experiments`, `results` | detector comparison, recovery, overhead, load test, Evidently cross-check |
+
+### The retraining policy
+
+1. A window qualifies when its severity (from PSI) is medium or high and enough of the
+   detectors that can see the change agree: 2, or 1 when only PSI can see it (drift in
+   categorical features only).
+2. Retraining starts after one high-severity qualifying window, or 3 qualifying windows in a row.
+3. The worker waits for 4,000 labelled rows since drift began.
+4. The challenger trains on those rows (minus the newest 20%) plus a sample of older data:
+   standard recipe 5,000 rows with recent rows weighted 5x, or strong recipe 2,000 rows weighted 15x.
+5. Both models are scored on the newest 20%. The challenger is promoted only if its F1 is at
+   least the champion's + 0.01 and it is at most 1.5x slower.
+6. On promotion the old champion becomes `previous`, the API hot-reloads, and the monitor's
+   reference becomes the post-drift rows.
+7. After 1,000 fresh labelled rows, the new model's live F1 is compared with what the old
+   champion would have scored on the same rows. If it is lower, everything rolls back.
+8. Cooldown: 3 windows after any attempt, 10 after a rollback.
+
+## Results
+
+All numbers come from `python -m driftops.experiments.run_all` (seeds 200-204, never used
+for calibration) and are shown, with uncertainty, on the app's Results page. Mean ± std across 5 seeds.
+
+**Detection.** Strong drift is caught in the first or second drifted window by PSI, KS and
+Wasserstein alike, so strong drift does not separate them. Weak gradual drift does: mean
+delay KS 1.2, PSI 2.0, Wasserstein 2.4 windows. With no drift at all, the share of windows
+with a false alarm was PSI 0.0%, KS 3.3%, Wasserstein 0.8%.
+
+**A limit of the specified rule.** On weak concept drift PSI never reached medium in any
+seed, so the 2-of-3 vote never fired, although KS (delay 0.4) and Wasserstein (0.8) both
+detected it. Window severity comes from PSI alone, so PSI acts as a gate.
+
+**Labels versus features.** An EWMA control chart on the live error rate (the label-based
+baseline from the literature review) never fired on pure feature drift and caught weak
+concept drift only after 4.8 windows on average. The feature methods and the error-rate
+chart see different things.
+
+**Retraining** (strong concept drift, F1 over the last 8 windows):
+
+| arm | F1 |
 |---|---|
-| `mlflow` | MLflow 2.18 registry (SQLite + served artifacts), internal only |
-| `bootstrap` | one-off: downloads the data into `.\data` if it is empty, trains and registers v1 if the registry has no champion, records the first reference |
-| `inference` | the inference API, internal only |
-| `monitor`, `retrain` | the two workers |
-| `gateway` | the app and `/api/*` on port 8080 |
-| `prometheus`, `grafana` | optional: `docker compose --profile observability up -d` (ports 9090, 3000) |
+| never retrain | 0.602 ± 0.008 |
+| standard recipe | 0.670 ± 0.017 |
+| strong recipe | 0.673 ± 0.019 |
 
-All services share one image, built once. The first start takes a few minutes: the build,
-then about a minute of training inside the container. The Docker registry is separate
-from the local `state\mlflow.db`, so Docker gets its own v1. SQLite files live on the
-named volume `state` and MLflow on `mlflow`. To wipe Docker's state completely, run
-`docker compose down -v`. The app's Reset button is gentler: it keeps v1 and the
-registry history.
+Pre-drift F1 was 0.691, so recovery is partial, and the two recipes are within noise of each
+other. On weak concept drift the loop never triggered, so retraining changed nothing. On
+feature-only drift (labels unchanged) it triggered 37 attempts: 34 challengers were
+rejected, 3 were promoted on validation noise, and 2 of those were rolled back by the live check.
 
-Development without Docker (five cmd windows, venv active, after `dvc repro`):
+**Cost.** Analysing one 1,000-row window takes about 41 ms for detectors, severity and
+explanation, plus 41 ms for the animation data, off the request path (the model takes about
+8.5 ms to score the same rows). Under a 20-user Locust test the API served 55.5 requests/s
+alone and 52.6 with the monitor and retrain worker running, with 0 failures (workspace
+machine, 2 CPUs, Locust on the same machine).
+
+**Cross-check.** KS p-values match Evidently 0.4.40 exactly. PSI falls on the same side of
+0.10 in 97.5% of 120 feature-windows; values differ because Evidently picks its own bins.
+
+## Limitations
+
+- The detectors see feature drift only. A pure change in who earns over 50K is invisible to them.
+- In simulation, labels arrive instantly; in real use they arrive late, delaying every retrain.
+- Every scenario replays one pool of about 19,500 rows, so windows from different seeds are
+  not independent, and windows 20-24 reuse reshuffled rows.
+- The validation slice is about 800 rows, so F1 moves by roughly ±0.03 from sampling alone,
+  more than the 0.01 promotion margin. That is why every promotion is checked live.
+- Window severity comes from PSI only, which makes PSI a gate for the vote (see Results).
+- One model with a fixed 13-feature schema; all timings are from one machine.
+- Uploading a joblib model runs code from that file; only upload your own files.
+
+## Development
+
+Windows cmd, Python 3.10:
+
+```bat
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements\dev.txt
+pip install -e . --no-deps
+dvc repro
+pytest -q
+ruff check .
+```
+
+`dvc repro` runs download, split, profile, train and calibrate. Without Docker, start each
+service in its own window (venv active):
 
 ```bat
 python -m driftops.services.bootstrap
@@ -223,43 +134,18 @@ uvicorn driftops.services.gateway.app:app --port 8080
 cd frontend && npm install && npm run dev
 ```
 
-`npm run dev` serves the app on http://localhost:5173 and forwards `/api` to the gateway.
+`npm run dev` serves the app at http://localhost:5173 and forwards `/api` to the gateway.
 
-Gateway endpoints: status, windows, per-feature explainer data
-(`/api/windows/{id}/features/{feature}`), heat grid, events and the live stream
-(`/api/stream`, Server-Sent Events), performance, traffic, models (registry, aliases,
-attempts), model upload, scenario and CSV traffic, guided demo, manual retrain and
-rollback, the auto-retrain switch, recipe choice, reset (needs `{"confirm": true}`) and
-results.
-
-## The app (phase 8)
-
-React 18, Vite 5, Tailwind 4.1.4 and Framer Motion, with d3 used only for scales and line
-shapes. The font (Recursive) is bundled, so the app works offline. Every picture is drawn
-from gateway data, and live updates arrive over Server-Sent Events (with polling when the
-stream drops).
-
-| page | what it shows |
-|---|---|
-| Loop | the eight-stage loop circuit with the active stage pulsing and current flowing into it; narrated captions; the guided demo and Reset; the window strip, model-version lane and live F1; a plain-language log; the limitations |
-| How drift is measured | feature picker and window picker; animated PSI (bins morph, per-bin terms, gauge), KS (CDFs, the D gap, p against alpha) and Wasserstein (histograms, earth moving by quantile, cumulative-difference area, cost against threshold) explainers; a features x methods x windows heat grid |
-| Decisions | the rule in words, the current policy state, the votes / agreement / streak / policy action per window, the auto-retrain switch, recipe choice, manual retrain and rollback, retraining attempts with their live checks |
-| Models | serving version, registry with aliases and metrics, promotion history, joblib upload with checks and a warning |
-| Traffic | request rate and latency percentiles, rows by model version, scenario replay, CSV upload with drift sliders, score one person |
-| Results | experiment results (phase 9) |
-
-Motion respects `prefers-reduced-motion`: explainers jump to their final frame and the
-current stops flowing.
-
-## Checks
+Experiments:
 
 ```bat
-ruff check .
-ruff format --check .
-pytest -q
+python -m driftops.experiments.run_all
+python -m driftops.simulator.offline sudden_concept_strong --seed 200 --version 1
 ```
 
-## Committing
+The load test needs Locust (`pip install locust==2.32.4` in a separate venv, then
+`set LOCUST_BIN=...\locust.exe` and `python -m driftops.experiments.loadtest`). The Evidently
+cross-check also needs its own venv; see `src\driftops\experiments\evidently_check.py`.
 
-pre-commit hooks rewrite files and abort the first commit. Run
-`pre-commit run --all-files` twice, then `git add -A`, then commit once.
+pre-commit hooks rewrite files and abort the first commit: run `pre-commit run --all-files`
+twice, then `git add -A`, then commit once.

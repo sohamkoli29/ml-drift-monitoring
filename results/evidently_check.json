@@ -1,0 +1,9 @@
+{
+  "feature_windows": 120,
+  "psi_spearman": 0.8889,
+  "psi_same_side_of_0.10": 0.975,
+  "ks_p_spearman": 1.0,
+  "ks_same_decision_at_0.05": 1.0,
+  "max_abs_ks_p_difference": 1.1102230246251565e-16,
+  "evidently_version": "0.4.40"
+}
