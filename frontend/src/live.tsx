@@ -36,11 +36,33 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const loadWindows = useCallback(async () => {
+  // Fetch only windows newer than the last one we have; a reset clears the list first.
+  const lastWindow = useRef(0);
+  const loadWindows = useCallback(async (full = false) => {
     try {
-      setWindows(await get<WindowSummary[]>("/api/windows?limit=2000"));
+      const after = full ? 0 : lastWindow.current;
+      const fresh = await get<WindowSummary[]>(`/api/windows?after=${after}&limit=2000`);
+      if (full) {
+        setWindows(fresh);
+      } else if (fresh.length) {
+        setWindows((old) => [...old.filter((w) => w.id <= after), ...fresh]);
+      }
+      if (full || fresh.length) lastWindow.current = fresh.length ? fresh[fresh.length - 1].id : after;
     } catch {
       /* status shows the error */
+    }
+  }, []);
+
+  // live F1 of recent windows fills in as labels arrive, so refresh those occasionally
+  const refreshRecent = useCallback(async () => {
+    const from = Math.max(0, lastWindow.current - 30);
+    try {
+      const recent = await get<WindowSummary[]>(`/api/windows?after=${from}&limit=2000`);
+      if (!recent.length) return;
+      setWindows((old) => [...old.filter((w) => w.id <= from), ...recent]);
+      lastWindow.current = recent[recent.length - 1].id;
+    } catch {
+      /* ignore */
     }
   }, []);
 
@@ -57,7 +79,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(() => {
     loadStatus();
-    loadWindows();
+    loadWindows(true);
     loadEvents();
     setVersion((v) => v + 1);
   }, [loadStatus, loadWindows, loadEvents]);
@@ -65,8 +87,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refresh();
     const timer = setInterval(loadStatus, 2000);
-    return () => clearInterval(timer);
-  }, [refresh, loadStatus]);
+    const recent = setInterval(refreshRecent, 5000);
+    return () => {
+      clearInterval(timer);
+      clearInterval(recent);
+    };
+  }, [refresh, loadStatus, refreshRecent]);
 
   useEffect(() => {
     let source: EventSource | null = null;
@@ -80,10 +106,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       if (ev.type === "reset") {
         setEvents([ev]);
         setWindows([]);
+        lastWindow.current = 0;
       } else {
         setEvents((old) => [...old, ev].slice(-EVENT_LIMIT));
       }
-      if (ev.type === "window_analysed" || ev.type === "reset") loadWindows();
+      if (ev.type === "window_analysed") loadWindows();
+      if (ev.type === "reset") loadWindows(true);
       loadStatus();
       setVersion((v) => v + 1);
     };

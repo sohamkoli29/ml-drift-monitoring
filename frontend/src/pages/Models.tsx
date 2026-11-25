@@ -155,7 +155,7 @@ export function Models() {
             file from someone else could do anything the server can.
           </Notice>
           <div className="mt-4 flex flex-wrap items-center gap-4">
-            <input type="file" accept=".joblib,.pkl" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
+            <input type="file" accept=".joblib,.pkl" aria-label="Model file (.joblib)" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="accent-ink" checked={serve} onChange={(e) => setServe(e.target.checked)} />
               Serve it straight away

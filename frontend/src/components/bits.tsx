@@ -12,6 +12,12 @@ export const LEVEL_SOFT: Record<Level, string> = {
   medium: "var(--color-medium-soft)",
   high: "var(--color-high-soft)",
 };
+// darker text tones so small labels on the soft fills pass WCAG AA (4.5:1)
+export const LEVEL_TEXT: Record<Level, string> = {
+  none: "#0a5a4f",
+  medium: "#7a4d02",
+  high: "#8f1c13",
+};
 export const LEVEL_WORD: Record<Level, string> = {
   none: "No drift",
   medium: "Medium drift",
@@ -22,7 +28,7 @@ export function LevelTag({ level, short = false }: { level: Level; short?: boole
   return (
     <span
       className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold"
-      style={{ background: LEVEL_SOFT[level], color: LEVEL_COLOR[level] }}
+      style={{ background: LEVEL_SOFT[level], color: LEVEL_TEXT[level] }}
     >
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: LEVEL_COLOR[level] }} />
       {short ? level : LEVEL_WORD[level]}

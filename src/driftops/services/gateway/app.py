@@ -644,7 +644,15 @@ def create_app(
         try:
             return api_factory().predict_one(record)
         except Exception as exc:
-            raise HTTPException(502, {"error": f"The inference API did not answer: {exc}"}) from exc
+            raise HTTPException(
+                502,
+                {
+                    "error": "The model service is not answering, so this person was not scored. "
+                    "It restarts on its own; if it stays down, run `docker compose ps` and "
+                    "`docker compose logs inference`.",
+                    "reason": str(exc),
+                },
+            ) from exc
 
     # ---- guided demo -------------------------------------------------------------------
     @app.post("/api/demo/start")

@@ -95,7 +95,10 @@ class JobRunner:
         except Exception as exc:  # API down, bad data
             log.exception("traffic job failed")
             job.status = "failed"
-            job.message = f"Sending stopped: {exc}"
+            job.message = (
+                f"Sending stopped because the model service did not answer ({exc}). "
+                "Check `docker compose ps`, then send again."
+            )
         job.finished = time.time()
         if job.status == "stopped":
             job.message = f"Stopped after {job.sent_windows} window(s)."

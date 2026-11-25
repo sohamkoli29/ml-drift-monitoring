@@ -52,7 +52,7 @@ export function Timeline({
 
   return (
     <div className="overflow-x-auto">
-    <svg viewBox={`0 0 ${W} ${height}`} className="w-full min-w-[720px]" role="img" aria-label="Drift severity, serving model and live F1 for every window">
+    <svg viewBox={`0 0 ${W} ${height}`} className="w-full min-w-[720px]" role={onSelect ? "group" : "img"} aria-label="Drift severity, serving model and live F1 for every window">
       <text x={0} y={22} fontSize={13} fill="var(--color-ink-soft)">Drift</text>
       <text x={0} y={60} fontSize={13} fill="var(--color-ink-soft)">Model</text>
       {windows.map((w, i) => {

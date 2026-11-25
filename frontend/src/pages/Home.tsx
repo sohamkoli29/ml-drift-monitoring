@@ -84,7 +84,9 @@ export function Home() {
                 </select>
               </label>
               <span className="text-sm text-ink-soft">
-                Starts from a clean state: 6 normal windows, then the data and the labels change.
+                {status.serving.ok
+                  ? "Starts from a clean state: 6 normal windows, then the data and the labels change."
+                  : "The model service is not answering, so the demo cannot start. It usually returns within seconds; otherwise check `docker compose ps`."}
               </span>
             </>
           )}

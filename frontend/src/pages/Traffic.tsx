@@ -161,7 +161,7 @@ export function Traffic() {
 
       <Section title="Upload a CSV" intro="Columns named like the Adult dataset (age, workclass, education, ...). An optional income column (>50K or <=50K, or 1/0) is sent as the true label. Move a slider to add drift before sending.">
         <Sheet>
-          <input type="file" accept=".csv" className="text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <input type="file" accept=".csv" aria-label="CSV file with Adult columns" className="text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {SLIDERS.map((s) => (
               <label key={s.feature} className="text-sm">

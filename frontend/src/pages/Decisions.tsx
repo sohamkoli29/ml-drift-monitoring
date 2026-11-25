@@ -12,7 +12,7 @@ function required(w: WindowSummary, min: number) {
 
 function Votes({ w }: { w: WindowSummary }) {
   return (
-    <span className="inline-flex gap-1.5" aria-label={`${w.n_agreeing} of ${w.n_applicable || 3} methods agree`}>
+    <span className="inline-flex gap-1.5" role="img" aria-label={`${w.n_agreeing} of ${w.n_applicable || 3} methods agree`}>
       {DETECTORS.map((d: Detector) => {
         const can = !w.applicable.length || w.applicable.includes(d);
         const level = w.levels[d];
@@ -206,7 +206,7 @@ export function Decisions() {
                       <span className="text-ink-soft">(need {need})</span>
                     </td>
                     <td>
-                      <span className="inline-flex gap-1" aria-label={`streak ${s}`}>
+                      <span className="inline-flex gap-1" role="img" aria-label={`streak ${s} of ${req.medium_streak}`}>
                         {Array.from({ length: req.medium_streak }, (_, k) => (
                           <span key={k} className="h-2.5 w-2.5 rounded-full border border-medium" style={{ background: k < s ? "var(--color-medium)" : "transparent" }} />
                         ))}
