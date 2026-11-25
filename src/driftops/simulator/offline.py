@@ -79,12 +79,13 @@ def print_table(rows: list[dict[str, Any]]) -> None:
         )
 
 
-def load_champion() -> Any | None:
+def load_champion(version: str | None = None) -> Any | None:
+    """Load a registered model: the given version, or whatever is champion now."""
     try:
         from driftops.model.registry import CHAMPION, MlflowRegistry
 
         reg = MlflowRegistry(params()["model"]["registered_name"])
-        version = reg.resolve(CHAMPION)
+        version = version or reg.resolve(CHAMPION)
         return reg.load(version) if version else None
     except Exception as exc:  # no registry yet
         print(f"(no model: {exc})")
@@ -99,6 +100,7 @@ def main() -> None:
     parser.add_argument("--seeds", type=int, nargs="*")
     parser.add_argument("--strength", type=float)
     parser.add_argument("--no-model", action="store_true")
+    parser.add_argument("--version", help="model version to score (default: current champion)")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args()
     if not args.all and not args.scenario:
@@ -106,7 +108,7 @@ def main() -> None:
 
     reference = read_frame(SPLITS_DIR / "reference.parquet")
     pool = read_frame(SPLITS_DIR / "production.parquet")
-    model = None if args.no_model else load_champion()
+    model = None if args.no_model else load_champion(args.version)
     detectors = default_detectors()
     names = available() if args.all else [args.scenario]
     for name in names:

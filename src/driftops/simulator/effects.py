@@ -43,10 +43,20 @@ def _mask(df: pd.DataFrame, conditions: list[dict[str, Any]]) -> pd.Series:
     return mask
 
 
+def _reflect(values: pd.Series, lo: float, hi: float) -> pd.Series:
+    """Fold values that cross a limit back inside it, so shifted data does not pile up on
+    the boundary (clipping would create an artificial spike at, say, age 17)."""
+    out = values.copy()
+    for _ in range(3):
+        out = out.where(out >= lo, 2 * lo - out)
+        out = out.where(out <= hi, 2 * hi - out)
+    return out.clip(lo, hi)
+
+
 def _finish_numeric(series: pd.Series, col: str) -> pd.Series:
     out = series
     if col in LIMITS:
-        out = out.clip(*LIMITS[col])
+        out = _reflect(out, *LIMITS[col])
     if col in NON_NEGATIVE:
         out = out.clip(lower=0)
     if col in INTEGER_FEATURES:

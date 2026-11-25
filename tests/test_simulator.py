@@ -71,7 +71,7 @@ def test_shift_scale_swap_effects():
     out = apply_effects(ref, effects, 1.0, stats, rng)
     shift = (out["age"].mean() - ref["age"].mean()) / stats["age"][1]
     assert shift == pytest.approx(0.5, abs=0.05)
-    assert out["hours_per_week"].std() > 1.6 * ref["hours_per_week"].std()
+    assert out["hours_per_week"].std() > 1.4 * ref["hours_per_week"].std()  # folded at 1 and 99
     assert (out["sex"] == "Male").sum() == 0
     assert out["age"].between(17, 90).all() and (out["age"] % 1 == 0).all()
     assert ref["sex"].eq("Male").any()  # input untouched

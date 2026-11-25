@@ -1,21 +1,33 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import "./index.css";
-
-// Placeholder until phase 8: proves the build, the gateway static serving and /api work.
-function App() {
-  const [status, setStatus] = useState<string>("Loading…");
-  useEffect(() => {
-    fetch("/api/status")
-      .then((r) => r.json())
-      .then((s) => setStatus(`Serving model v${s.serving?.model_version ?? "?"}, stage ${s.stage}`))
-      .catch(() => setStatus("The gateway is not answering."));
-  }, []);
-  return <main className="p-8 font-sans">{status}</main>;
-}
+import { LiveProvider } from "./live";
+import { Shell } from "./components/Shell";
+import { Home } from "./pages/Home";
+import { Explain } from "./pages/Explain";
+import { Decisions } from "./pages/Decisions";
+import { Models } from "./pages/Models";
+import { Traffic } from "./pages/Traffic";
+import { Results } from "./pages/Results";
+import { Notice } from "./components/bits";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <LiveProvider>
+        <Shell>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/explain" element={<Explain />} />
+            <Route path="/decisions" element={<Decisions />} />
+            <Route path="/models" element={<Models />} />
+            <Route path="/traffic" element={<Traffic />} />
+            <Route path="/results" element={<Results />} />
+            <Route path="*" element={<Notice tone="empty">There is no page here. Use the tabs above.</Notice>} />
+          </Routes>
+        </Shell>
+      </LiveProvider>
+    </BrowserRouter>
   </StrictMode>,
 );

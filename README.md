@@ -232,6 +232,25 @@ attempts), model upload, scenario and CSV traffic, guided demo, manual retrain a
 rollback, the auto-retrain switch, recipe choice, reset (needs `{"confirm": true}`) and
 results.
 
+## The app (phase 8)
+
+React 18, Vite 5, Tailwind 4.1.4 and Framer Motion, with d3 used only for scales and line
+shapes. The font (Recursive) is bundled, so the app works offline. Every picture is drawn
+from gateway data, and live updates arrive over Server-Sent Events (with polling when the
+stream drops).
+
+| page | what it shows |
+|---|---|
+| Loop | the eight-stage loop circuit with the active stage pulsing and current flowing into it; narrated captions; the guided demo and Reset; the window strip, model-version lane and live F1; a plain-language log; the limitations |
+| How drift is measured | feature picker and window picker; animated PSI (bins morph, per-bin terms, gauge), KS (CDFs, the D gap, p against alpha) and Wasserstein (histograms, earth moving by quantile, cumulative-difference area, cost against threshold) explainers; a features x methods x windows heat grid |
+| Decisions | the rule in words, the current policy state, the votes / agreement / streak / policy action per window, the auto-retrain switch, recipe choice, manual retrain and rollback, retraining attempts with their live checks |
+| Models | serving version, registry with aliases and metrics, promotion history, joblib upload with checks and a warning |
+| Traffic | request rate and latency percentiles, rows by model version, scenario replay, CSV upload with drift sliders, score one person |
+| Results | experiment results (phase 9) |
+
+Motion respects `prefers-reduced-motion`: explainers jump to their final frame and the
+current stops flowing.
+
 ## Checks
 
 ```bat

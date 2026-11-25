@@ -1,1 +1,153 @@
+@import "@fontsource-variable/recursive/full.css";
 @import "tailwindcss";
+
+/* Signal-flow schematic: drafting paper, ink, one teal for flow, amber and red for drift.
+   Reference data is always graphite, live data always cobalt. */
+@theme {
+  --color-paper: #eef1f4;
+  --color-sheet: #f8f9fb;
+  --color-ink: #172033;
+  --color-ink-soft: #475266;
+  --color-rule: #cfd5de;
+  --color-flow: #0f7b6c;
+  --color-flow-soft: #d6ece8;
+  --color-medium: #a86c06;
+  --color-medium-soft: #f6e7c8;
+  --color-high: #b42318;
+  --color-high-soft: #f7d9d5;
+  --color-ref: #7a8597;
+  --color-live: #2c5be0;
+  --color-live-soft: #dbe4fb;
+
+  --font-sans: "Recursive Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Recursive Variable", ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: light;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-variation-settings: "CASL" 0.15;
+  font-feature-settings: "tnum" 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  /* a faint drafting grid, the only background texture */
+  background-image:
+    linear-gradient(to right, rgb(23 32 51 / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(23 32 51 / 0.035) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.formula {
+  font-family: var(--font-mono);
+  font-variation-settings: "MONO" 1, "CASL" 0;
+}
+
+h1,
+h2,
+h3 {
+  font-variation-settings: "CASL" 0.5;
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--color-live);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* the current flowing along the loop trace */
+@keyframes flow {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+.trace-flow {
+  stroke-dasharray: 8 8;
+  animation: flow 0.9s linear infinite;
+}
+@keyframes pulse-ring {
+  0%,
+  100% {
+    stroke-opacity: 0.9;
+    stroke-width: 3;
+  }
+  50% {
+    stroke-opacity: 0.35;
+    stroke-width: 7;
+  }
+}
+.stage-pulse {
+  animation: pulse-ring 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trace-flow,
+  .stage-pulse {
+    animation: none;
+  }
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 6px;
+  padding: 0.45rem 0.85rem;
+  font-weight: 560;
+  font-size: 0.9rem;
+  border: 1.5px solid var(--color-ink);
+  background: var(--color-sheet);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.btn:hover {
+  background: white;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--color-ink);
+  color: var(--color-sheet);
+}
+.btn-primary:hover {
+  background: #26314a;
+}
+.btn-danger {
+  border-color: var(--color-high);
+  color: var(--color-high);
+}
+
+.field {
+  border: 1.5px solid var(--color-rule);
+  border-radius: 6px;
+  padding: 0.35rem 0.55rem;
+  background: white;
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+table.plain {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+}
+table.plain th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--color-ink-soft);
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1.5px solid var(--color-rule);
+}
+table.plain td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--color-rule);
+  vertical-align: top;
+}
