@@ -108,6 +108,23 @@ machine, 2 CPUs, Locust on the same machine).
 - One model with a fixed 13-feature schema; all timings are from one machine.
 - Uploading a joblib model runs code from that file; only upload your own files.
 
+## What has not been verified
+
+Everything else in this README was run and its output checked. These were not:
+
+- The Docker image built and ran on the project laptop (Windows, Docker Desktop) for the
+  demo, the live stream and the explainers. It was never built in the build workspace
+  (no access to Docker Hub there), so the optional Prometheus and Grafana profile and a
+  full rebuild after phase 9 are untested.
+- The GitHub Actions workflow: every step it runs (ruff, format check, pytest on Python 3.10
+  and 3.11, `npm ci` + build, `docker compose config`) passed on a fresh clone in the build
+  workspace, but not on GitHub itself.
+- The experiments, load test and Evidently cross-check on Windows. All published numbers come
+  from the Linux build workspace (2 CPUs) using the same OpenML data and seeds.
+- The cold-start guide end to end on a machine that has never had the project.
+- Browsers other than Chrome; screen readers beyond the automated axe-core audit (0 violations on
+  every page) and keyboard checks.
+
 ## Development
 
 Windows cmd, Python 3.10:

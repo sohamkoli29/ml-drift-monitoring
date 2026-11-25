@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 from driftops.config import ROOT
@@ -44,8 +45,10 @@ def ensure_experiment(name: str) -> None:
     if mlflow.get_experiment_by_name(name) is not None:
         return
     location = None
-    if uri.startswith("sqlite:"):
-        location = (ROOT / "state" / "mlartifacts").resolve().as_uri()
+    if uri.startswith("sqlite:///"):
+        # keep artifacts next to the SQLite file in use (state/ normally, tmp in tests)
+        db_path = Path(uri[len("sqlite:///") :])
+        location = (db_path.parent / "mlartifacts").resolve().as_uri()
     mlflow.create_experiment(name, artifact_location=location)
 
 
