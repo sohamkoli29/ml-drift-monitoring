@@ -239,3 +239,49 @@ def test_demo_starts_with_reset_and_narrates(env):
 def test_results_placeholder(env):
     body = env["client"].get("/api/results").json()
     assert "available" in body
+
+
+def test_retraining_page_data_with_swap_effect(env, monkeypatch):
+    monkeypatch.setitem(params()["policy"], "min_labeled_rows", 1500)
+    monkeypatch.setitem(params()["retrain"], "post_check_rows", 500)
+    monkeypatch.setitem(params()["retrain"]["recipes"]["standard"], "reference_rows", 1000)
+    c, control = env["client"], env["control"]
+    assert c.get("/api/retraining").json() == {"attempts": []}
+    assert c.get("/api/retraining/0").status_code == 404
+    from driftops.services.traffic import send_window
+    from driftops.simulator.runner import generate
+    from driftops.simulator.scenarios import validate
+    from tests.fakes import TestClientApi
+
+    sc = validate(
+        {
+            "kind": "sudden_concept",
+            "onset": 2,
+            "windows": 12,
+            "effects": [{"type": "shift_std", "feature": "age", "amount": 0.8}],
+            "label_effects": [
+                {
+                    "type": "set_label",
+                    "value": 1,
+                    "rate": 0.9,
+                    "when": [{"feature": "sex", "op": "eq", "value": "Female"}],
+                }
+            ],
+        }
+    )
+    api = env["retrain"].api
+    assert isinstance(api, TestClientApi)
+    for w, t in generate(sc, synthetic_adult(3000, 0), synthetic_adult(5000, 9), 1, 500):
+        send_window(api, control, w, t.as_dict())
+        env["monitor"].tick()
+        env["retrain"].tick()
+    listing = c.get("/api/retraining").json()["attempts"]
+    assert listing and listing[0]["has_details"]
+    body = c.get("/api/retraining/0").json()
+    assert body["attempt"]["details"]["confusion"]["challenger"]
+    assert body["windows"] and "reference_id" in body["windows"][0]
+    if body["attempt"]["promote"]:
+        swap = body["swap"]
+        assert swap["window_id"] > body["attempt"]["promoted_after_window"]
+        top = swap["features"][0]
+        assert top["psi_old_reference"] >= top["psi_new_reference"]

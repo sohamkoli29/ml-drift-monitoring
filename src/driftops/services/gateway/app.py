@@ -445,6 +445,108 @@ def create_app(
         )
         return {"version": version, "holdout_f1": round(f1, 4), "served": served}
 
+    # ---- how drift is fixed -----------------------------------------------------------
+    ref_cache: dict[int, pd.DataFrame] = {}
+
+    def reference_frame(ref_id: int) -> pd.DataFrame | None:
+        if ref_id not in ref_cache:
+            row = control.reference(ref_id)
+            if row is None or not (reference_dir / row["path"]).exists():
+                return None
+            ref_cache[ref_id] = read_frame(reference_dir / row["path"])
+        return ref_cache[ref_id]
+
+    def swap_effect(attempt: dict[str, Any]) -> dict[str, Any] | None:
+        """PSI of the first window after promotion, against the old and the new reference."""
+        new_id, old_id = attempt.get("new_reference_id"), attempt.get("old_reference_id")
+        if not new_id or not old_id:
+            return None
+        after = next((w for w in control.windows(limit=2000) if w["reference_id"] == new_id), None)
+        before = None
+        for w in control.windows(limit=2000):
+            if w["reference_id"] == old_id and w["id"] <= (
+                attempt.get("promoted_after_window") or 0
+            ):
+                before = w
+        if after is None:
+            return {"pending": True, "message": "Waiting for the first window after the swap."}
+        old_ref = reference_frame(old_id)
+        if old_ref is None:
+            return None
+        rows = predictions.frame(after["start_id"], after["end_id"])
+        from driftops.drift.detectors import PSIDetector
+
+        versus_old = PSIDetector().score(old_ref, rows)
+        full = control.window(after["id"])["result"]["detectors"]["psi"]["scores"]
+        feats = sorted(all_features(), key=lambda f: versus_old[f].score, reverse=True)[:8]
+        return {
+            "window_id": after["id"],
+            "severity_new_reference": after["severity"],
+            "window_before": before and {"id": before["id"], "severity": before["severity"]},
+            "features": [
+                {
+                    "feature": f,
+                    "psi_old_reference": round(versus_old[f].score, 5),
+                    "psi_new_reference": round(full[f]["score"], 5),
+                }
+                for f in feats
+            ],
+        }
+
+    @app.get("/api/retraining")
+    def retraining() -> dict[str, Any]:
+        attempts = control.get("retrain.attempts", [])
+        return {
+            "attempts": [
+                {
+                    "index": i,
+                    "window": a["window"],
+                    "champion": a["champion"],
+                    "challenger": a["challenger"],
+                    "promote": a["promote"],
+                    "gain": a["gain"],
+                    "manual": a.get("manual", False),
+                    "has_details": "details" in a,
+                    "rolled_back": bool(
+                        a.get("live_check")
+                        and a["live_check"]["new_f1"] < a["live_check"]["old_f1"]
+                    ),
+                }
+                for i, a in enumerate(attempts)
+            ]
+        }
+
+    @app.get("/api/retraining/{index}")
+    def retraining_attempt(index: int) -> dict[str, Any]:
+        attempts = control.get("retrain.attempts", [])
+        if not 0 <= index < len(attempts):
+            raise HTTPException(
+                404,
+                {
+                    "error": f"There is no retraining attempt {index + 1}.",
+                    "fix": "Run the guided demo; the first attempt comes "
+                    "a few windows after drift starts.",
+                },
+            )
+        a = attempts[index]
+        perf = [
+            {
+                "id": w["id"],
+                "f1": w["f1"],
+                "model_versions": w["model_versions"],
+                "severity": w["severity"],
+                "reference_id": w["reference_id"],
+            }
+            for w in control.windows(limit=2000)
+        ]
+        return {
+            "index": index,
+            "attempt": a,
+            "swap": swap_effect(a) if a["promote"] else None,
+            "windows": perf,
+            "policy": params()["retrain"],
+        }
+
     # ---- actions -----------------------------------------------------------------------
     @app.post("/api/actions/retrain")
     def retrain_now() -> dict[str, str]:

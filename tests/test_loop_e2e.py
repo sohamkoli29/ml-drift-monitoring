@@ -128,6 +128,15 @@ def test_full_loop_detects_retrains_promotes_and_verifies(system):
     assert positions == sorted(positions), types
     attempt = control.get("retrain.attempts")[0]
     assert attempt["challenger_f1"] > attempt["champion_f1"]  # the concept change is learnable
+    details = attempt["details"]
+    for model in ("champion", "challenger"):
+        assert sum(details["confusion"][model].values()) == attempt["rows"]
+    assert details["mix"]["recent_rows"] + details["mix"]["validation_rows"] >= 1500
+    assert details["mix"]["recent_weight_share"] > 0.5
+    assert len(details["segments"]) == 3
+    seg = details["segments"][0]["segments"]
+    assert abs(sum(r["recent_share"] for r in seg) - 1) < 1e-6
+    assert attempt["new_reference_id"] and attempt["old_reference_id"]
     assert "promoted" in types and "reference_swapped" in types
     assert registry.resolve(CHAMPION) == "2" and registry.resolve("previous") == "1"
     served = system["client"].get("/model-info").json()["model_version"]

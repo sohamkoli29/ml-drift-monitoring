@@ -137,3 +137,138 @@ def validate(champion, challenger, validation: pd.DataFrame) -> Validation:
         ok,
         reason,
     )
+
+
+# ---- data for the "How drift is fixed" page ---------------------------------------------
+def _confusion(y: np.ndarray, pred: np.ndarray) -> dict[str, int]:
+    return {
+        "tp": int(((pred == 1) & (y == 1)).sum()),
+        "fp": int(((pred == 1) & (y == 0)).sum()),
+        "fn": int(((pred == 0) & (y == 1)).sum()),
+        "tn": int(((pred == 0) & (y == 0)).sum()),
+    }
+
+
+def _segments(feature: str, base: pd.DataFrame, recent: pd.DataFrame) -> tuple[list[str], Any]:
+    """Segment labels and a function mapping a frame to segment labels."""
+    from driftops.config import feature_lists
+
+    numeric, _ = feature_lists()
+    if feature in numeric:
+        values = base[feature].astype(float).dropna()
+        edges = np.unique(np.quantile(values, [0.25, 0.5, 0.75]))
+        edges = edges[edges < values.max()]
+        labels = (
+            [f"<= {edges[0]:g}"]
+            + [f"{a:g} to {b:g}" for a, b in zip(edges[:-1], edges[1:], strict=True)]
+            + [f"> {edges[-1]:g}"]
+            if len(edges)
+            else ["all"]
+        )
+
+        def assign(frame: pd.DataFrame) -> pd.Series:
+            idx = np.searchsorted(edges, frame[feature].astype(float).to_numpy(), side="left")
+            return pd.Series([labels[i] for i in idx], index=frame.index)
+
+        return labels, assign
+    both = pd.concat([base[feature], recent[feature]]).astype(object).fillna("missing")
+    top = both.value_counts().head(5).index.tolist()
+    labels = [str(t) for t in top] + ["other"]
+
+    def assign(frame: pd.DataFrame) -> pd.Series:
+        s = frame[feature].astype(object).fillna("missing").astype(str)
+        return s.where(s.isin(labels[:-1]), "other")
+
+    return labels, assign
+
+
+def attempt_details(
+    champion,
+    challenger,
+    validation: pd.DataFrame,
+    recent: pd.DataFrame,
+    base: pd.DataFrame,
+    rec: dict[str, Any],
+    features: list[str],
+) -> dict[str, Any]:
+    """What the retraining page shows: the training mix, both models' confusion matrices on
+    the validation rows, and per-segment label rates and error rates."""
+    y = validation["label"].astype(int).to_numpy()
+    x = validation[all_features()]
+    old = (champion.predict_proba(x)[:, 1] >= 0.5).astype(int)
+    new = (challenger.predict_proba(x)[:, 1] >= 0.5).astype(int)
+    n_ref = min(int(rec["reference_rows"]), len(base))
+    weight = float(rec["recent_weight"])
+    features = list(features[:2])
+    outcome = outcome_feature(base, recent, exclude=features)
+    if outcome:
+        features.append(outcome)
+    segments = []
+    for feature in features:
+        labels, assign = _segments(feature, base, recent)
+        seg_base, seg_recent, seg_val = assign(base), assign(recent), assign(validation)
+        rows = []
+        for label in labels:
+            b = base[seg_base == label]
+            r = recent[seg_recent == label]
+            mask = (seg_val == label).to_numpy()
+            n_val = int(mask.sum())
+            rows.append(
+                {
+                    "segment": label,
+                    "reference_share": round(len(b) / max(len(base), 1), 4),
+                    "recent_share": round(len(r) / max(len(recent), 1), 4),
+                    "reference_positive_rate": round(float(b["income"].mean()), 4)
+                    if len(b)
+                    else None,
+                    "recent_positive_rate": round(float(r["label"].mean()), 4) if len(r) else None,
+                    "validation_rows": n_val,
+                    "old_error": round(float((old[mask] != y[mask]).mean()), 4) if n_val else None,
+                    "new_error": round(float((new[mask] != y[mask]).mean()), 4) if n_val else None,
+                }
+            )
+        why = "outcome" if feature == outcome else "inputs"
+        segments.append({"feature": feature, "why": why, "segments": rows})
+    return {
+        "mix": {
+            "recent_rows": len(recent),
+            "reference_rows": n_ref,
+            "validation_rows": len(validation),
+            "recent_weight": weight,
+            "recent_weight_share": round(len(recent) * weight / (len(recent) * weight + n_ref), 4),
+            "recent_ids": [int(recent["id"].min()), int(recent["id"].max())]
+            if len(recent)
+            else None,
+            "validation_ids": (
+                [int(validation["id"].min()), int(validation["id"].max())]
+                if len(validation)
+                else None
+            ),
+            "reference_positive_rate": round(float(base["income"].mean()), 4),
+            "recent_positive_rate": round(float(recent["label"].mean()), 4)
+            if len(recent)
+            else None,
+        },
+        "confusion": {"champion": _confusion(y, old), "challenger": _confusion(y, new)},
+        "segments": segments,
+    }
+
+
+def outcome_feature(base: pd.DataFrame, recent: pd.DataFrame, exclude: list[str]) -> str | None:
+    """The feature with the group whose share earning over 50K moved most (groups holding at
+    least 5% of recent rows). This finds label changes the drift detectors cannot see."""
+    best, best_gap = None, 0.0
+    for feature in all_features():
+        if feature in exclude:
+            continue
+        _, assign = _segments(feature, base, recent)
+        seg_base, seg_recent = assign(base), assign(recent)
+        for label in seg_recent.unique():
+            r = recent[seg_recent == label]
+            b = base[seg_base == label]
+            if len(r) < 0.05 * len(recent) or len(b) < 50:
+                continue
+            gap = abs(float(r["label"].mean()) - float(b["income"].mean()))
+            if gap > best_gap:
+                best, best_gap = feature, gap
+    return best

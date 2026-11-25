@@ -73,7 +73,22 @@ Wait for "Verify live":
 > 1,000 fresh labels we compare v2 with what v1 would have scored on the same rows. If v2
 > lost, it would roll back automatically."
 
-## 5:45 - 6:30 · Why it decided that
+## 5:45 - 6:30 · How the drift was fixed
+
+Open **How drift is fixed**. It shows the attempt that just ran. Step through it:
+
+- **What changed in reality:** "Grouped by education, the share of Bachelors graduates earning
+  over 50K went from about 41% to 58%. The old model still believes the old rate."
+- **What it trained on:** "Older rows keep what still holds; post-drift rows count five times
+  as much; the newest 800 rows are held back to judge both models."
+- **The test:** "Same held-back rows, two confusion matrices: fewer red squares for the new
+  model, and its F1 clears the +0.01 gate."
+- **Why the alarms stop:** "The same window measured against the old training data is far
+  off; against the rows the new model learned from, it is quiet. The drift was not undone.
+  The system adopted it."
+- **Live check:** "On 1,000 fresh rows the new model beat what the old one would have scored."
+
+## 6:30 - 7:00 · Why it decided that (optional, if time allows)
 
 Open **Decisions**.
 
@@ -83,7 +98,7 @@ Open **Decisions**.
 
 Optionally show the auto-retrain switch and **Retrain now**.
 
-## 6:30 - 7:30 · The evidence
+## 7:00 - 7:40 · The evidence
 
 Open **Results**. Read the first findings aloud:
 
@@ -93,7 +108,7 @@ Open **Results**. Read the first findings aloud:
 > drift, a partial recovery. When only the features changed, 34 of 37 challengers were
 > rightly rejected."
 
-## 7:30 - 8:00 · Close
+## 7:40 - 8:00 · Close
 
 Open **Models** for a moment: "the registry, with champion and previous". Then return to the
 Loop page.

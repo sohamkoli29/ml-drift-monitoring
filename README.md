@@ -35,7 +35,7 @@ minutes (image build, then about a minute of training inside the container).
 | Retrain worker | `services/retrain` | policy, challenger training, validation, promotion, live check, rollback, cooldowns |
 | Gateway | `services/gateway` | the React app, every `/api/*` route, and the live event stream (SSE) |
 | Simulator | `src/driftops/simulator`, `config/scenarios` | none, sudden, gradual, sudden_concept; strong and weak variants; ground truth per window |
-| App | `frontend` | React 18, Vite, Tailwind 4.1.4, Framer Motion; d3 for scales only |
+| App | `frontend` | React 18, Vite, Tailwind 4.1.4, Framer Motion; d3 for scales only. Tabs: Loop, How drift is measured (animated PSI, KS and Wasserstein), How drift is fixed (one real retraining attempt step by step), Decisions, Models, Traffic, Results |
 | Experiments | `src/driftops/experiments`, `results` | detector comparison, recovery, overhead, load test, Evidently cross-check |
 
 ### The retraining policy

@@ -180,16 +180,27 @@ class RetrainWorker:
         record = {
             "ts": time.time(),
             "window": state.last_window,
+            "onset_window": state.onset_window,
             "champion": champ_version,
             "challenger": version,
             "manual": manual,
             "recipe": rec["name"],
+            "old_reference_id": self.control.get(ACTIVE),
             **result.as_dict(),
         }
+        try:
+            record["details"] = ch.attempt_details(
+                champion,
+                model,
+                validation,
+                recent,
+                self.base,
+                rec,
+                self.explain_features(state),
+            )
+        except Exception:  # the page degrades gracefully without details
+            log.exception("could not compute attempt details")
         self.emit("validation_result", result.reason, state.last_window, **record)
-        attempts = self.control.get(ATTEMPTS, [])
-        attempts.append(record)
-        self.control.set(ATTEMPTS, attempts[-50:])
         if result.promote:
             promote(self.registry, version)
             reload = self.api.reload()
@@ -212,6 +223,8 @@ class RetrainWorker:
                 version,
                 f"Rows since drift began, used to train v{version}",
             )
+            record["new_reference_id"] = ref_id
+            record["promoted_after_window"] = state.last_window
             self.emit(
                 "reference_swapped",
                 f"Drift is now measured against the {len(new_ref):,} rows collected since "
@@ -230,8 +243,19 @@ class RetrainWorker:
         else:
             self.emit("kept", f"Keeping v{champ_version}. {result.reason}", state.last_window)
             after_attempt(state, False, None)
+        attempts = self.control.get(ATTEMPTS, [])
+        attempts.append(record)
+        self.control.set(ATTEMPTS, attempts[-50:])
         self.save(state)
         return record
+
+    def explain_features(self, state: PolicyState) -> list[str]:
+        """The features that changed most when drift was confirmed (top 3 by PSI)."""
+        for wid in (state.onset_window, state.last_window):
+            w = self.control.window(wid) if wid else None
+            if w and w["result"]["top_features"]:
+                return [t["feature"] for t in w["result"]["top_features"][:3]]
+        return ["age", "marital_status", "education_num"]
 
     # post-promotion check ---------------------------------------------------------------
     def verify(self, state: PolicyState) -> None:

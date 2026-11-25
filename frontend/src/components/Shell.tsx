@@ -6,6 +6,7 @@ import { Notice } from "./bits";
 const NAV = [
   ["/", "Loop"],
   ["/explain", "How drift is measured"],
+  ["/fixed", "How drift is fixed"],
   ["/decisions", "Decisions"],
   ["/models", "Models"],
   ["/traffic", "Traffic"],
