@@ -15,7 +15,7 @@ it; later starts do not.
 
 ```bat
 cd /d E:\Projects
-git clone <your repository URL> majorproject
+git clone https://github.com/sohamkoli29/ml-drift-monitoring.git majorproject
 cd majorproject
 ```
 

@@ -5,13 +5,18 @@ watch live data, detect and explain drift, decide whether to retrain, train a ch
 validate it against the champion, promote or keep it, verify it live, and roll back if it
 disappoints. Everything is visible, live and animated, at one URL.
 
-Group C12 · Major Project-I · Sem VII · 2026-27 · Guide: Ms. Archana Rasal
+Group C12, Major Project-I, Sem VII, 2026-27. Guide: Ms. Archana Rasal.
+
+**Live demo:** https://sohamkoli29-drift-loop.hf.space (free Hugging Face Space; it sleeps when
+unused and takes about a minute to wake)
 
 ![Architecture](docs/architecture.png)
 
 ## Run it
 
 ```bat
+git clone https://github.com/sohamkoli29/ml-drift-monitoring.git
+cd ml-drift-monitoring
 docker compose up -d --build
 ```
 
@@ -21,6 +26,11 @@ minutes (image build, then about a minute of training inside the container).
 - Full Windows walkthrough from a fresh clone: [docs/cold-start-windows.md](docs/cold-start-windows.md)
 - 8-minute examiner demo using only the browser: [docs/demo-script.md](docs/demo-script.md)
 - Optional Prometheus and Grafana: `docker compose --profile observability up -d` (ports 9090 and 3000). The app does not need them.
+- Free public deployment as one container on Hugging Face Spaces: [docs/deploy-huggingface.md](docs/deploy-huggingface.md)
+
+![How drift is fixed tab](docs/screenshot-how-drift-is-fixed.png)
+
+*The "How drift is fixed" tab replays one real retraining attempt step by step.*
 
 ## What is inside
 
@@ -48,7 +58,8 @@ minutes (image build, then about a minute of training inside the container).
 4. The challenger trains on those rows (minus the newest 20%) plus a sample of older data:
    standard recipe 5,000 rows with recent rows weighted 5x, or strong recipe 2,000 rows weighted 15x.
 5. Both models are scored on the newest 20%. The challenger is promoted only if its F1 is at
-   least the champion's + 0.01 and it is at most 1.5x slower.
+   least the champion's + 0.01 and it is at most 1.5x slower per row (a gap under 0.02 ms per
+   row always passes, so timer noise on a fast model cannot block it).
 6. On promotion the old champion becomes `previous`, the API hot-reloads, and the monitor's
    reference becomes the post-drift rows.
 7. After 1,000 fresh labelled rows, the new model's live F1 is compared with what the old
@@ -112,18 +123,24 @@ machine, 2 CPUs, Locust on the same machine).
 
 Everything else in this README was run and its output checked. These were not:
 
-- The Docker image built and ran on the project laptop (Windows, Docker Desktop) for the
-  demo, the live stream and the explainers. It was never built in the build workspace
-  (no access to Docker Hub there), so the optional Prometheus and Grafana profile and a
-  full rebuild after phase 9 are untested.
-- The GitHub Actions workflow: every step it runs (ruff, format check, pytest on Python 3.10
-  and 3.11, `npm ci` + build, `docker compose config`) passed on a fresh clone in the build
-  workspace, but not on GitHub itself.
-- The experiments, load test and Evidently cross-check on Windows. All published numbers come
-  from the Linux build workspace (2 CPUs) using the same OpenML data and seeds.
-- The cold-start guide end to end on a machine that has never had the project.
-- Browsers other than Chrome; screen readers beyond the automated axe-core audit (0 violations on
-  every page) and keyboard checks.
+- **Published retraining numbers and the latest latency rule.** The Results above were
+  produced before the 0.02 ms-per-row allowance was added to the latency check. The
+  experiments have not been re-run with it, so the attempt counts on feature-only drift
+  may differ slightly.
+- **Docker.** The compose stack built and ran on the project laptop (Windows, Docker
+  Desktop) for the demo, the live stream and the explainers. A rebuild with the latest
+  changes, and the optional Prometheus and Grafana profile, are untested.
+- **Hugging Face Space.** The single-container launcher (`python -m driftops.services.allinone`)
+  ran in the build workspace; the image `docker/space/Dockerfile` has not been built on
+  Hugging Face.
+- **GitHub Actions.** Every step the workflow runs (ruff, format check, pytest on Python 3.10
+  and 3.11, `npm ci` + build, `docker compose config`) passed in the build workspace, but a
+  green run on GitHub has not been confirmed.
+- **Experiments on Windows.** All published numbers come from the Linux build workspace
+  (2 CPUs) using the same OpenML data and seeds.
+- **Cold start** end to end on a machine that has never had the project.
+- **Browsers** other than Chrome; screen readers beyond the automated axe-core audit
+  (0 violations on every page) and keyboard checks.
 
 ## Development
 
@@ -150,6 +167,9 @@ python -m driftops.services.retrain.worker
 uvicorn driftops.services.gateway.app:app --port 8080
 cd frontend && npm install && npm run dev
 ```
+
+Or run all four services in one window with `python -m driftops.services.allinone`
+(gateway on port 7860, or set `PORT`; it serves the built app from `frontend\dist`).
 
 `npm run dev` serves the app at http://localhost:5173 and forwards `/api` to the gateway.
 
