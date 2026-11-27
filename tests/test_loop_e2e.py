@@ -216,7 +216,9 @@ def test_reset_restores_clean_state(system):
     assert system["predictions"].max_id() == 0
     assert control.windows() == [] and control.get(STATE) is None
     assert control.get(ACTIVE) == control.get("reference.initial")
-    assert [e["type"] for e in control.events()] == ["reset"]
+    events_after = control.events()
+    assert [e["type"] for e in events_after] == ["reset"]
+    assert events_after[0]["id"] > 1  # ids keep increasing so open pages see the reset
     assert control.get("system.paused") is False
     # numbering restarts, so old windows cannot pollute the policy
     run_stream(system, {"kind": "none", "windows": 2, "onset": 2})

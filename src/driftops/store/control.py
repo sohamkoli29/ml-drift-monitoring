@@ -279,8 +279,9 @@ class ControlStore:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute("DELETE FROM windows")
             conn.execute("DELETE FROM window_features")
+            # Event ids keep increasing across resets: open pages and live streams track
+            # the last id they saw, so restarting at 1 would make them ignore new events.
             conn.execute("DELETE FROM events")
-            conn.execute("DELETE FROM sqlite_sequence WHERE name = 'events'")
             if keep_keys:
                 marks = ",".join("?" * len(keep_keys))
                 conn.execute(f"DELETE FROM kv WHERE key NOT IN ({marks})", keep_keys)

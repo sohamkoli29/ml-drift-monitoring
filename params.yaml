@@ -67,6 +67,9 @@ retrain:
   validation_fraction: 0.2 # last 20% of post-onset labeled rows, never trained on
   min_f1_gain: 0.01
   max_latency_ratio: 1.5
+  # a slower challenger is rejected only if it is also slower by this much per row, so
+  # timing noise on a busy machine cannot reject a model of the same size
+  min_latency_gap_ms: 0.02
   post_check_rows: 1000
   # After promotion the monitor reference becomes the post-onset rows only (decision B).
   new_reference: post_onset

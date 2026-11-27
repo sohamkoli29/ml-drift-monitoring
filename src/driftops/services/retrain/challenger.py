@@ -92,13 +92,16 @@ def train(
     return pipe, {"recent_rows": len(recent), "reference_rows": len(x) - len(recent)}
 
 
-def ms_per_row(model, x: pd.DataFrame, repeats: int = 3) -> float:
+def ms_per_row(model, x: pd.DataFrame, repeats: int = 7) -> float:
+    """Scoring time per row: warm up once, then take the fastest of several runs. The
+    minimum is the least disturbed by other processes on a busy machine."""
+    model.predict_proba(x.head(50))
     times = []
     for _ in range(repeats):
         start = time.perf_counter()
         model.predict_proba(x)
         times.append((time.perf_counter() - start) * 1000 / max(len(x), 1))
-    return float(np.median(times))
+    return float(np.min(times))
 
 
 def f1_on(model, frame: pd.DataFrame) -> float:
@@ -120,7 +123,7 @@ def validate(champion, challenger, validation: pd.DataFrame) -> Validation:
             f"Challenger rejected: F1 gain {gain:+.3f} is below the required "
             f"+{cfg['min_f1_gain']:.2f}."
         )
-    elif ratio > cfg["max_latency_ratio"]:
+    elif ratio > cfg["max_latency_ratio"] and chall_ms - champ_ms > cfg["min_latency_gap_ms"]:
         ok = False
         reason = f"Challenger rejected: it is {ratio:.1f}x slower than the champion."
     else:

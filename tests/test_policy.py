@@ -83,3 +83,28 @@ def test_state_roundtrip_ignores_unknown_keys():
     s = PolicyState(stage="collecting", streak=2)
     back = PolicyState.from_dict({**s.as_dict(), "future_field": 1})
     assert back == s
+
+
+def test_latency_gate_ignores_timing_noise_but_catches_real_slowdowns(monkeypatch):
+    import numpy as np
+    import pandas as pd
+
+    from driftops.services.retrain import challenger as ch
+
+    class Model:
+        def __init__(self, p):
+            self.p = p
+
+        def predict_proba(self, x):
+            return np.column_stack([1 - self.p * np.ones(len(x)), self.p * np.ones(len(x))])
+
+    val = pd.DataFrame(
+        {f: [0.0] * 10 for f in __import__("driftops.config", fromlist=["x"]).all_features()}
+    )
+    val["label"] = [1] * 5 + [0] * 5
+    times = iter([0.010, 0.017, 0.010, 0.100])  # champion, challenger per call
+    monkeypatch.setattr(ch, "ms_per_row", lambda m, x: next(times))
+    noisy = ch.validate(Model(0.4), Model(0.6), val)  # 1.7x slower but only 0.007 ms/row
+    assert noisy.promote, noisy.reason
+    slow = ch.validate(Model(0.4), Model(0.6), val)  # 10x and 0.09 ms/row slower
+    assert not slow.promote and "slower" in slow.reason

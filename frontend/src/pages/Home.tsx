@@ -16,7 +16,7 @@ const SPEEDS = [
 ];
 
 export function Home() {
-  const { status, windows, events } = useLive();
+  const { status, windows, events, refresh } = useLive();
   const { data: models } = useLiveFetch<Models>("/api/models");
   const [speed, setSpeed] = useState(4);
   const [err, setErr] = useState<string | null>(null);
@@ -31,6 +31,7 @@ export function Home() {
     setErr(null);
     try {
       await post("/api/demo/start", { interval: speed });
+      refresh();
     } catch (e) {
       setErr((e as Error).message);
     }

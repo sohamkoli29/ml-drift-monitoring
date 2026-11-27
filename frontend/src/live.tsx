@@ -26,18 +26,29 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const lastEvent = useRef(0);
+  const lastWindowRef = useRef(0);
+  const resync = useRef<(() => void) | null>(null);
 
   const loadStatus = useCallback(async () => {
     try {
-      setStatus(await get<Status>("/api/status"));
+      const st = await get<Status>("/api/status");
+      setStatus(st);
       setError(null);
+      // the server's history went backwards (volumes wiped): start over from scratch
+      if (st.last_event_id < lastEvent.current) {
+        lastEvent.current = 0;
+        lastWindowRef.current = 0;
+        setEvents([]);
+        setWindows([]);
+        resync.current?.();
+      }
     } catch (e) {
       setError((e as Error).message);
     }
   }, []);
 
   // Fetch only windows newer than the last one we have; a reset clears the list first.
-  const lastWindow = useRef(0);
+  const lastWindow = lastWindowRef;
   const loadWindows = useCallback(async (full = false) => {
     try {
       const after = full ? 0 : lastWindow.current;
@@ -83,6 +94,11 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     loadEvents();
     setVersion((v) => v + 1);
   }, [loadStatus, loadWindows, loadEvents]);
+  resync.current = () => {
+    loadWindows(true);
+    loadEvents();
+    setVersion((v) => v + 1);
+  };
 
   useEffect(() => {
     refresh();
@@ -101,7 +117,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
     const onEvent = (msg: MessageEvent) => {
       const ev = JSON.parse(msg.data) as LoopEvent;
-      if (ev.id <= lastEvent.current) return;
+      if (ev.id <= lastEvent.current && ev.type !== "reset") return;
       lastEvent.current = ev.id;
       if (ev.type === "reset") {
         setEvents([ev]);

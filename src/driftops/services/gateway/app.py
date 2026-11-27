@@ -246,6 +246,9 @@ def create_app(
                     break
                 if stream_max_seconds and time.monotonic() - started > stream_max_seconds:
                     break
+                newest = await asyncio.to_thread(control.last_event_id)
+                if newest < last:  # the database was wiped while this stream was open
+                    last = 0
                 batch = await asyncio.to_thread(control.events, last, 100)
                 for ev in batch:
                     last = ev["id"]
