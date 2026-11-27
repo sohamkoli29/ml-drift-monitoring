@@ -31,3 +31,5 @@ frontend/dist/
 /.sync/
 frontend/tsconfig.tsbuildinfo
 loadtest/records.json
+Claude outputs/
+*.code-workspace
