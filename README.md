@@ -7,9 +7,6 @@ disappoints. Everything is visible, live and animated, at one URL.
 
 Group C12, Major Project-I, Sem VII, 2026-27. Guide: Ms. Archana Rasal.
 
-**Live demo:** https://sohamkoli29-drift-loop.hf.space (free Hugging Face Space; it sleeps when
-unused and takes about a minute to wake)
-
 ![Architecture](docs/architecture.png)
 
 ## Run it
@@ -26,7 +23,6 @@ minutes (image build, then about a minute of training inside the container).
 - Full Windows walkthrough from a fresh clone: [docs/cold-start-windows.md](docs/cold-start-windows.md)
 - 8-minute examiner demo using only the browser: [docs/demo-script.md](docs/demo-script.md)
 - Optional Prometheus and Grafana: `docker compose --profile observability up -d` (ports 9090 and 3000). The app does not need them.
-- Free public deployment as one container on Hugging Face Spaces: [docs/deploy-huggingface.md](docs/deploy-huggingface.md)
 
 ![How drift is fixed tab](docs/screenshot-how-drift-is-fixed.png)
 
@@ -37,12 +33,12 @@ minutes (image build, then about a minute of training inside the container).
 | part | where | what it does |
 |---|---|---|
 | Data | `src/driftops/data`, `dvc.yaml` | UCI Adult (OpenML "adult" v2), `fnlwgt` dropped, stratified 40/40/20 split with seed 42: reference (training and drift reference, 19,536 rows), production pool (19,537), holdout (9,769) |
-| Model | `src/driftops/model` | scikit-learn pipeline (median impute + scale, most-frequent impute + one-hot) and a classifier chosen by 5-fold CV F1 on the reference split only. Gradient boosting wins (CV F1 0.680 ± 0.011); holdout F1 **0.685**, accuracy 0.866, ROC AUC 0.919 |
+| Model | `src/driftops/model` | scikit-learn pipeline (median impute + scale, most-frequent impute + one-hot) and a classifier chosen by 5-fold CV F1 on the reference split only: logistic regression 0.652, random forest 0.678, gradient boosting 0.680 ± 0.011 (chosen). Holdout F1 **0.685**, accuracy 0.866, ROC AUC 0.919 |
 | Registry | MLflow 2.18 | aliases only (`champion`, `previous`, `challenger`); models are loaded by resolved version number |
 | Detectors | `src/driftops/drift` | PSI (all 13 features, quantile or category bins, `__OTHER__` for unseen values), KS (5 numeric, p against a calibrated α), Wasserstein (5 numeric, divided by the reference std, per-feature thresholds). Calibrated on drift-free windows (seeds 0-9), verified on seeds 100-104 |
 | Inference API | `services/inference` | `/predict`, `/predict/batch`, `/labels`, `/health`, `/live`, `/model-info`, `/reload`, `/metrics`; logs every prediction to SQLite (WAL) |
 | Monitor | `services/monitor` | 1,000-row windows: detector scores, severity, agreement, top-3 features in plain words, prediction drift, and the data behind every animation |
-| Retrain worker | `services/retrain` | policy, challenger training, validation, promotion, live check, rollback, cooldowns |
+| Retrain worker | `services/retrain` | automatic retraining: policy, challenger training, validation, promotion, live check, rollback, cooldowns (the app also has manual Retrain now and Roll back buttons) |
 | Gateway | `services/gateway` | the React app, every `/api/*` route, and the live event stream (SSE) |
 | Simulator | `src/driftops/simulator`, `config/scenarios` | none, sudden, gradual, sudden_concept; strong and weak variants; ground truth per window |
 | App | `frontend` | React 18, Vite, Tailwind 4.1.4, Framer Motion; d3 for scales only. Tabs: Loop, How drift is measured (animated PSI, KS and Wasserstein), How drift is fixed (one real retraining attempt step by step), Decisions, Models, Traffic, Results |
@@ -130,9 +126,6 @@ Everything else in this README was run and its output checked. These were not:
 - **Docker.** The compose stack built and ran on the project laptop (Windows, Docker
   Desktop) for the demo, the live stream and the explainers. A rebuild with the latest
   changes, and the optional Prometheus and Grafana profile, are untested.
-- **Hugging Face Space.** The single-container launcher (`python -m driftops.services.allinone`)
-  ran in the build workspace; the image `docker/space/Dockerfile` has not been built on
-  Hugging Face.
 - **GitHub Actions.** Every step the workflow runs (ruff, format check, pytest on Python 3.10
   and 3.11, `npm ci` + build, `docker compose config`) passed in the build workspace, but a
   green run on GitHub has not been confirmed.
